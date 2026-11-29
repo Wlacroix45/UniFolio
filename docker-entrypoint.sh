@@ -14,8 +14,8 @@ if [ -n "$DATABASE_URL" ]; then
         $params = parse_url($url);
         $host = $params["host"] ?? "localhost";
         $port = $params["port"] ?? 3306;
-        $user = $params["user"] ?? "root";
-        $pass = $params["pass"] ?? "";
+        $user = rawurldecode($params["user"] ?? "root");
+        $pass = rawurldecode($params["pass"] ?? "");
         while ($retries > 0) {
             try {
                 new PDO("mysql:host=$host;port=$port", $user, $pass);
@@ -43,7 +43,11 @@ if [ -n "$DATABASE_URL" ]; then
         $db = ltrim($p["path"] ?? "", "/");
         if (!$db) exit(0);
         try {
-            $pdo = new PDO("mysql:host=" . ($p["host"] ?? "localhost") . ";port=" . ($p["port"] ?? 3306) . ";dbname=$db", $p["user"] ?? "root", $p["pass"] ?? "");
+            $pdo = new PDO(
+                "mysql:host=" . ($p["host"] ?? "localhost") . ";port=" . ($p["port"] ?? 3306) . ";dbname=$db",
+                rawurldecode($p["user"] ?? "root"),
+                rawurldecode($p["pass"] ?? "")
+            );
             $stmt = $pdo->query("SELECT CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = " . $pdo->quote($db) . " AND TABLE_NAME = '\''page'\'' AND COLUMN_NAME = '\''templates_id'\'' AND REFERENCED_TABLE_NAME IS NOT NULL");
             foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $fk) {
                 $pdo->exec("ALTER TABLE page DROP FOREIGN KEY `" . str_replace("`", "", $fk) . "`");
