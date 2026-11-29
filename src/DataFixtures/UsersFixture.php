@@ -1,10 +1,5 @@
 <?php
 
-/*
- * Copyright (c) 2023. | Cyndel Herolt | IUT de Troyes  - All Rights Reserved
- * @author cyndelherolt
- * @project UniFolio
- */
 namespace App\DataFixtures;
 
 use App\Entity\Bibliotheque;
@@ -118,7 +113,7 @@ class UsersFixture extends Fixture implements OrderedFixtureInterface
         $enseignant->setMailUniv('prof@univ-reims.fr');
         $enseignant->setTelephone('0123456782');
         $enseignant->setUsername('enseignant');
-        $departement = $this->departementRepository->findOneBy(['id' => 1]);
+        $departement = $this->departementRepository->findOneBy(['libelle' => 'MMI']);
         $newEnseignantDepartement = new EnseignantDepartement($enseignant, $departement);
         $enseignant->AddEnseignantDepartement($newEnseignantDepartement);
 

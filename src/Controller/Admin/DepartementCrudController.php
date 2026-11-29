@@ -25,8 +25,9 @@ class DepartementCrudController extends AbstractCrudController
     public function configureFields(string $pageName): iterable
     {
         return [
-            IdField::new('id'),
+            IdField::new('id')->hideOnForm(),
             TextField::new('libelle'),
+            TextField::new('sigle', 'Sigle OréBUT')->setRequired(false),
             ImageField::new('logo_name', 'Logo')->setBasePath('uploads/departement/logo')->setUploadDir('public/departement/logo'),
             TelephoneField::new('tel_contact'),
             ColorField::new('couleur'),

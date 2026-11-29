@@ -31,17 +31,14 @@ class OrebutSynchronizer
     }
 
     public function synchroniser(
-        Departement $departement,
+        string $sigle,
         int $annee,
         ?\Closure $onStart = null,
         ?\Closure $onProgress = null,
     ): RapportSynchro {
-        $sigle = trim((string) $departement->getSigle());
+        $sigle = trim($sigle);
         if ('' === $sigle) {
-            throw new ImportException(
-                ImportErrorType::DonneesInvalides,
-                sprintf('Le département « %s » n\'a pas de sigle OréBUT.', $departement->getLibelle())
-            );
+            throw new ImportException(ImportErrorType::DonneesInvalides, 'Le sigle OréBUT est vide.');
         }
 
         $this->rapport = new RapportSynchro();
@@ -54,7 +51,7 @@ class OrebutSynchronizer
             $onStart?->__invoke($data->total());
 
             $this->entityManager->beginTransaction();
-            $this->appliquer($data, $departement);
+            $this->appliquer($data, $this->departement($data));
             $this->entityManager->flush();
             $this->entityManager->commit();
         } catch (\Throwable $e) {
@@ -68,6 +65,34 @@ class OrebutSynchronizer
         }
 
         return $this->rapport;
+    }
+
+    private function departement(ReferentielData $data): Departement
+    {
+        $repository = $this->entityManager->getRepository(Departement::class);
+        $departement = $repository->findOneBy(['sigle' => $data->sigle]);
+        if (null !== $departement) {
+            return $departement;
+        }
+
+        $libelle = $data->libelle ?? $data->sigle;
+        foreach ($repository->findBy(['libelle' => [$data->sigle, $libelle]]) as $existant) {
+            throw new ImportException(
+                ImportErrorType::DonneesInvalides,
+                '' === trim((string) $existant->getSigle())
+                    ? sprintf('Le département « %s » existe déjà sans sigle OréBUT, renseignez le sigle %s.', $existant->getLibelle(), $data->sigle)
+                    : sprintf('Le département « %s » existe déjà avec le sigle %s.', $existant->getLibelle(), $existant->getSigle())
+            );
+        }
+
+        $departement = (new Departement())
+            ->setSigle($data->sigle)
+            ->setLibelle($libelle)
+            ->setDescription($data->description);
+        $this->entityManager->persist($departement);
+        $this->rapport->departementCree = $libelle;
+
+        return $departement;
     }
 
     private function appliquer(ReferentielData $data, Departement $departement): void

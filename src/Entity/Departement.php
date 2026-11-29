@@ -13,7 +13,7 @@ use Doctrine\ORM\Mapping as ORM;
 class Departement
 {
     #[ORM\Id]
-//    #[ORM\GeneratedValue]
+    #[ORM\GeneratedValue]
     #[ORM\Column]
     private ?int $id = null;
 

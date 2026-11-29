@@ -4,6 +4,8 @@ namespace App\Service\Orebut;
 
 final class RapportSynchro
 {
+    public ?string $departementCree = null;
+
     /** @var list<array{type: string, id: ?int, libelle: ?string}> */
     public array $ajoutes = [];
 
@@ -30,8 +32,8 @@ final class RapportSynchro
 
     public function estVide(): bool
     {
-        foreach (get_object_vars($this) as $cle => $liste) {
-            if ('liensIgnores' !== $cle && [] !== $liste) {
+        foreach (get_object_vars($this) as $cle => $valeur) {
+            if ('liensIgnores' !== $cle && [] !== $valeur && null !== $valeur) {
                 return false;
             }
         }
