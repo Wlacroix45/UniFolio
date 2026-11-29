@@ -8,7 +8,6 @@ use App\Repository\ApcComposanteEssentielleRepository;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: ApcComposanteEssentielleRepository::class)]
-#[ORM\UniqueConstraint(name: 'uniq_composante_competence_ordre', columns: ['competence_id', 'ordre'])]
 class ApcComposanteEssentielle
 {
     use AdaptationLocaleTrait;

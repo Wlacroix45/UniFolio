@@ -9,7 +9,6 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: CompetenceRepository::class)]
-#[ORM\UniqueConstraint(name: 'uniq_competence_referentiel_numero', columns: ['referentiel_id', 'numero'])]
 class Competence
 {
     use OrebutSyncTrait;
