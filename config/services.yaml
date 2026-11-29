@@ -6,6 +6,7 @@
 parameters:
     api_key: '%env(resolve:API_KEY)%'
     files_directory: '%kernel.project_dir%/public/upload/files'
+    orebut_api_url: 'https://orebut.iut.fr/api'
 
 services:
     App\Twig\Extension\InstanceOfExtension:
