@@ -2,6 +2,7 @@
 
 namespace App\Service;
 
+use App\Entity\Departement;
 use App\Entity\Etudiant;
 use App\Entity\OrdrePage;
 use App\Entity\Page;
@@ -25,9 +26,28 @@ class PortfolioTemplateSnapshotService
         Etudiant $etudiant,
         bool $flush = true
     ): Portfolio {
-        if ($template->getStatut() !== PortfolioTemplateStatusEnum::PUBLIE) {
+        if (PortfolioTemplateStatusEnum::PUBLIE !== $template->getStatut()) {
             throw new \DomainException(
                 'Seul un modèle publié peut être utilisé pour démarrer un portfolio guidé.'
+            );
+        }
+
+        $orderedSections = $template->getOrderedSections();
+        if ([] === $orderedSections) {
+            throw new \DomainException(
+                'Un modèle de portfolio doit contenir au moins une section pour générer un portfolio guidé.'
+            );
+        }
+
+        $templateDepartement = $template->getDepartement();
+        $etudiantDepartement = $etudiant->getSemestre()?->getAnnee()?->getDiplome()?->getDepartement();
+        if (
+            null !== $templateDepartement
+            && null !== $etudiantDepartement
+            && !$this->isSameDepartement($templateDepartement, $etudiantDepartement)
+        ) {
+            throw new \DomainException(
+                'Ce modèle de portfolio n\'appartient pas au département de l\'étudiant.'
             );
         }
 
@@ -35,7 +55,8 @@ class PortfolioTemplateSnapshotService
         $portfolio->setEtudiant($etudiant);
         $portfolio->setIntitule($template->getNom());
         $portfolio->setDescription($template->getDescription());
-        $portfolio->setAnnee($template->getAnnee());
+        $portfolio->setAnnee($etudiant->getSemestre()?->getAnnee() ?? $template->getAnnee());
+        $portfolio->setDateModification(new \DateTime());
         $portfolio->setVisibilite(false);
         $portfolio->setOptSearch(false);
         $portfolio->setIsGuided(true);
@@ -44,10 +65,10 @@ class PortfolioTemplateSnapshotService
         $portfolio->setSnapshotTemplateNom($template->getNom());
 
         $position = 1;
-        foreach ($template->getOrderedSections() as $section) {
+        foreach ($orderedSections as $section) {
             $page = new Page();
             $page->setIntitule($section->getTitre());
-            $page->setDescription($section->getConsigne());
+            $page->setDescription(null);
             $page->setConsigne($section->getConsigne());
             $page->setQuestionReflexivePrompt($section->getQuestionReflexivePrompt());
             $page->setOrdre($position);
@@ -82,5 +103,14 @@ class PortfolioTemplateSnapshotService
         }
 
         return $portfolio;
+    }
+
+    private function isSameDepartement(Departement $a, Departement $b): bool
+    {
+        if ($a === $b) {
+            return true;
+        }
+
+        return null !== $a->getId() && $a->getId() === $b->getId();
     }
 }

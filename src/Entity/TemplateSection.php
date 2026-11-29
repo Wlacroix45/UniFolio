@@ -22,12 +22,13 @@ class TemplateSection
     private ?PortfolioTemplate $portfolioTemplate = null;
 
     #[ORM\Column]
+    #[Assert\NotNull(message: 'Veuillez renseigner un ordre.')]
     #[Assert\Positive(message: 'L\'ordre doit être supérieur à 0.')]
-    private int $ordre = 1;
+    private ?int $ordre = 1;
 
     #[ORM\Column(length: 255)]
     #[Assert\NotBlank(message: 'Veuillez saisir un titre de section.')]
-    #[Assert\Length(max: 255, maxMessage: 'Le titre de section ne peut pas dépasser {{ limit }} caractères.')]
+    #[Assert\Length(max: 100, maxMessage: 'Le titre de section ne peut pas dépasser {{ limit }} caractères.')]
     private ?string $titre = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
@@ -70,12 +71,12 @@ class TemplateSection
         return $this;
     }
 
-    public function getOrdre(): int
+    public function getOrdre(): ?int
     {
         return $this->ordre;
     }
 
-    public function setOrdre(int $ordre): static
+    public function setOrdre(?int $ordre): static
     {
         $this->ordre = $ordre;
 

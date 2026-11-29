@@ -262,4 +262,15 @@ class Page
 
         return $this;
     }
+
+    // Alias requis par Symfony PropertyAccess sur le pluriel français "competencesCibles"
+    public function addCompetencesCible(ApcNiveau $niveau): static
+    {
+        return $this->addCompetenceCible($niveau);
+    }
+
+    public function removeCompetencesCible(ApcNiveau $niveau): static
+    {
+        return $this->removeCompetenceCible($niveau);
+    }
 }

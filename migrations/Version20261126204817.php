@@ -56,6 +56,7 @@ final class Version20261126204817 extends AbstractMigration
         $this->addSql('CREATE TABLE templates (id INT AUTO_INCREMENT NOT NULL, date_creation DATETIME DEFAULT NULL, date_modification DATETIME DEFAULT NULL, intitule VARCHAR(255) DEFAULT NULL, PRIMARY KEY (id)) DEFAULT CHARACTER SET utf8mb4');
         $this->addSql('ALTER TABLE page DROP FOREIGN KEY FK_140AB620FAE8A6B5');
         $this->addSql('DROP INDEX IDX_140AB620FAE8A6B5 ON page');
+        $this->addSql("UPDATE page SET description = '' WHERE description IS NULL");
         $this->addSql('ALTER TABLE page ADD templates_id INT DEFAULT NULL, CHANGE description description LONGTEXT NOT NULL, DROP template_section_id, DROP consigne, DROP question_reflexive_prompt');
         $this->addSql('CREATE INDEX IDX_140AB62022CE5C94 ON page (templates_id)');
         $this->addSql('ALTER TABLE page ADD CONSTRAINT FK_140AB62022CE5C94 FOREIGN KEY (templates_id) REFERENCES templates (id)');

@@ -9,6 +9,7 @@ use Doctrine\Common\Collections\Collection;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 use Symfony\Component\Validator\Constraints as Assert;
+use Symfony\Component\Validator\Context\ExecutionContextInterface;
 
 #[ORM\Entity(repositoryClass: PortfolioTemplateRepository::class)]
 class PortfolioTemplate
@@ -20,7 +21,7 @@ class PortfolioTemplate
 
     #[ORM\Column(length: 255)]
     #[Assert\NotBlank(message: 'Veuillez saisir un nom de modèle.')]
-    #[Assert\Length(max: 255, maxMessage: 'Le nom du modèle ne peut pas dépasser {{ limit }} caractères.')]
+    #[Assert\Length(max: 100, maxMessage: 'Le nom du modèle ne peut pas dépasser {{ limit }} caractères.')]
     private ?string $nom = null;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
@@ -213,17 +214,17 @@ class PortfolioTemplate
 
     public function isDraft(): bool
     {
-        return $this->statut === PortfolioTemplateStatusEnum::BROUILLON;
+        return PortfolioTemplateStatusEnum::BROUILLON === $this->statut;
     }
 
     public function isPublished(): bool
     {
-        return $this->statut === PortfolioTemplateStatusEnum::PUBLIE;
+        return PortfolioTemplateStatusEnum::PUBLIE === $this->statut;
     }
 
     public function isArchived(): bool
     {
-        return $this->statut === PortfolioTemplateStatusEnum::ARCHIVE;
+        return PortfolioTemplateStatusEnum::ARCHIVE === $this->statut;
     }
 
     public function publish(): static
@@ -244,14 +245,127 @@ class PortfolioTemplate
 
     public function archive(): static
     {
-        if ($this->isArchived()) {
-            throw new \LogicException('Ce modèle est déjà archivé.');
+        if (!$this->isPublished()) {
+            throw new \LogicException('Seul un modèle publié peut être archivé.');
         }
 
         $this->statut = PortfolioTemplateStatusEnum::ARCHIVE;
         $this->updatedAt = new \DateTimeImmutable();
 
         return $this;
+    }
+
+    #[Assert\Callback]
+    public function validateCoherence(ExecutionContextInterface $context): void
+    {
+        if ($this->isPublished() && $this->sections->isEmpty()) {
+            $context->buildViolation('Un modèle publié doit conserver au moins une section.')
+                ->atPath('sections')
+                ->addViolation();
+        }
+
+        if (
+            null !== $this->departement
+            && null !== $this->apcReferentiel
+            && !$this->isSameDepartement($this->apcReferentiel->getDepartement(), $this->departement)
+        ) {
+            $context->buildViolation('Le référentiel sélectionné n\'appartient pas au département du modèle.')
+                ->atPath('apcReferentiel')
+                ->addViolation();
+        }
+
+        if (null !== $this->apcParcours) {
+            $parcoursRef = $this->apcParcours->getApcReferentiel();
+            if (
+                null !== $this->departement
+                && !$this->isSameDepartement($parcoursRef?->getDepartement(), $this->departement)
+            ) {
+                $context->buildViolation('Le parcours sélectionné n\'appartient pas au département du modèle.')
+                    ->atPath('apcParcours')
+                    ->addViolation();
+            } elseif (
+                null !== $this->apcReferentiel
+                && !$this->isSameReferentiel($parcoursRef, $this->apcReferentiel)
+            ) {
+                $context->buildViolation('Le parcours sélectionné ne correspond pas au référentiel (PN) choisi.')
+                    ->atPath('apcParcours')
+                    ->addViolation();
+            }
+        }
+
+        if (null !== $this->annee && null !== $this->departement) {
+            $anneeDept = $this->annee->getDiplome()?->getDepartement();
+            if (!$this->isSameDepartement($anneeDept, $this->departement)) {
+                $context->buildViolation('L\'année sélectionnée n\'appartient pas au département du modèle.')
+                    ->atPath('annee')
+                    ->addViolation();
+            }
+        }
+
+        $invalidCompetenceDept = false;
+        $invalidCompetenceRef = false;
+        foreach ($this->competencesCibles as $niveau) {
+            $niveauRef = $niveau->getCompetences()?->getReferentiel();
+            if (
+                null !== $this->departement
+                && !$this->isSameDepartement($niveauRef?->getDepartement(), $this->departement)
+            ) {
+                $invalidCompetenceDept = true;
+            } elseif (
+                null !== $this->apcReferentiel
+                && !$this->isSameReferentiel($niveauRef, $this->apcReferentiel)
+            ) {
+                $invalidCompetenceRef = true;
+            }
+        }
+        if ($invalidCompetenceDept) {
+            $context->buildViolation(
+                'Toutes les compétences ciblées doivent appartenir au département du modèle.'
+            )
+                ->atPath('competencesCibles')
+                ->addViolation();
+        }
+        if ($invalidCompetenceRef) {
+            $context->buildViolation(
+                'Toutes les compétences ciblées doivent appartenir au référentiel (PN) sélectionné.'
+            )
+                ->atPath('competencesCibles')
+                ->addViolation();
+        }
+
+        foreach ($this->sections as $index => $section) {
+            $invalidSectionDept = false;
+            $invalidSectionRef = false;
+            foreach ($section->getCompetencesCibles() as $niveau) {
+                $niveauRef = $niveau->getCompetences()?->getReferentiel();
+                if (
+                    null !== $this->departement
+                    && !$this->isSameDepartement($niveauRef?->getDepartement(), $this->departement)
+                ) {
+                    $invalidSectionDept = true;
+                } elseif (
+                    null !== $this->apcReferentiel
+                    && !$this->isSameReferentiel($niveauRef, $this->apcReferentiel)
+                ) {
+                    $invalidSectionRef = true;
+                }
+            }
+            $sectionPath = sprintf('sections[%s].competencesCibles', (string) $index);
+            if ($invalidSectionDept) {
+                $context->buildViolation(
+                    'Les compétences ciblées de la section doivent appartenir au département du modèle.'
+                )
+                    ->atPath($sectionPath)
+                    ->addViolation();
+            }
+            if ($invalidSectionRef) {
+                $context->buildViolation(
+                    'Les compétences ciblées de la section doivent appartenir au référentiel (PN) sélectionné.'
+                )
+                    ->atPath($sectionPath)
+                    ->addViolation();
+            }
+        }
     }
 
     public function getEnseignant(): ?Enseignant
@@ -280,9 +394,11 @@ class PortfolioTemplate
     public function getOrderedSections(): array
     {
         $sections = $this->sections->toArray();
-        usort($sections, function (TemplateSection $a, TemplateSection $b): int {
-            if ($a->getOrdre() !== $b->getOrdre()) {
-                return $a->getOrdre() <=> $b->getOrdre();
+        usort($sections, static function (TemplateSection $a, TemplateSection $b): int {
+            $ordreA = $a->getOrdre() ?? PHP_INT_MAX;
+            $ordreB = $b->getOrdre() ?? PHP_INT_MAX;
+            if ($ordreA !== $ordreB) {
+                return $ordreA <=> $ordreB;
             }
 
             return ($a->getId() ?? 0) <=> ($b->getId() ?? 0);
@@ -304,7 +420,7 @@ class PortfolioTemplate
     public function removeSection(TemplateSection $section): static
     {
         if ($this->sections->removeElement($section)) {
-            if ($section->getPortfolioTemplate() === $this) {
+            if ($this === $section->getPortfolioTemplate()) {
                 $section->setPortfolioTemplate(null);
             }
         }
@@ -334,5 +450,31 @@ class PortfolioTemplate
         $this->updatedAt = $updatedAt;
 
         return $this;
+    }
+
+    private function isSameDepartement(?Departement $a, ?Departement $b): bool
+    {
+        if (null === $a || null === $b) {
+            return false;
+        }
+
+        if ($a === $b) {
+            return true;
+        }
+
+        return null !== $a->getId() && $a->getId() === $b->getId();
+    }
+
+    private function isSameReferentiel(?ApcReferentiel $a, ?ApcReferentiel $b): bool
+    {
+        if (null === $a || null === $b) {
+            return false;
+        }
+
+        if ($a === $b) {
+            return true;
+        }
+
+        return null !== $a->getId() && $a->getId() === $b->getId();
     }
 }
