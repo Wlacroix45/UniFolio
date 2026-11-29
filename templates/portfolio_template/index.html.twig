@@ -14,15 +14,15 @@
         <div class="d-flex flex-wrap justify-content-between align-items-center gap-3 mb-4">
             <div>
                 <h1 class="mb-1">Modèles de portfolio guidé</h1>
-                <p class="text-muted mb-0">
-                    {% if departement %}
+                {% if departement %}
+                    <p class="text-muted mb-0">
                         Département actif : <strong>{{ departement.libelle }}</strong>
-                    {% endif %}
-                </p>
+                    </p>
+                {% endif %}
             </div>
             {% if canEdit %}
                 <a href="{{ path('app_portfolio_template_new') }}" class="btn btn-primary">
-                    <i class="fa-solid fa-plus me-1"></i> Nouveau modèle
+                    <i class="fa-solid fa-plus me-1" aria-hidden="true"></i> Nouveau modèle
                 </a>
             {% endif %}
         </div>
@@ -56,12 +56,12 @@
                         <div class="card h-100 shadow-sm">
                             <div class="card-body d-flex flex-column">
                                 <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
-                                    <h3 class="h5 card-title mb-0">
+                                    <h2 class="h5 card-title mb-0">
                                         <a href="{{ path('app_portfolio_template_show', {'id': template.id}) }}"
                                            class="text-decoration-none">
                                             {{ template.nom }}
                                         </a>
-                                    </h3>
+                                    </h2>
                                     <span class="badge {{ template.statut.badgeClass }}">
                                         {{ template.statut.libelle }}
                                     </span>
@@ -75,7 +75,7 @@
 
                                 <div class="small text-muted mb-3">
                                     <div>
-                                        <strong>Année :</strong> {{ template.annee ? (template.annee.libelleLong ?? template.annee.libelle) : 'Toutes' }}
+                                        <strong>Année :</strong> {{ template.annee ? (template.annee.libelleLong ?: template.annee.libelle) : 'Toutes' }}
                                         {% if template.apcParcours %}
                                             | <strong>Parcours :</strong> {{ template.apcParcours.libelle }}
                                         {% endif %}
@@ -104,18 +104,33 @@
                                         {% endif %}
 
                                         {% if template.isDraft %}
+                                            {% set hasSections = template.sections is not empty %}
                                             <form method="post"
                                                   action="{{ path('app_portfolio_template_publish', {'id': template.id}) }}"
-                                                  class="d-inline">
+                                                  class="d-inline"
+                                                  onsubmit="return confirm('Publier ce modèle ? Il sera disponible pour les étudiants du département.');">
                                                 <input type="hidden" name="_token"
                                                        value="{{ csrf_token('publish_template_' ~ template.id) }}">
-                                                <button type="submit" class="btn btn-sm btn-success">
+                                                <button type="submit"
+                                                        class="btn btn-sm btn-success"
+                                                        {% if not hasSections %}disabled title="Ajoutez au moins une section avant de publier ce modèle."{% endif %}>
                                                     Publier
+                                                </button>
+                                            </form>
+
+                                            <form method="post"
+                                                  action="{{ path('app_portfolio_template_delete', {'id': template.id}) }}"
+                                                  class="d-inline"
+                                                  onsubmit="return confirm('Supprimer définitivement ce modèle en brouillon ?');">
+                                                <input type="hidden" name="_token"
+                                                       value="{{ csrf_token('delete_template_' ~ template.id) }}">
+                                                <button type="submit" class="btn btn-sm btn-outline-danger">
+                                                    Supprimer
                                                 </button>
                                             </form>
                                         {% endif %}
 
-                                        {% if not template.isArchived %}
+                                        {% if template.isPublished %}
                                             <form method="post"
                                                   action="{{ path('app_portfolio_template_archive', {'id': template.id}) }}"
                                                   class="d-inline"

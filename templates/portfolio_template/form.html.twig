@@ -1,4 +1,5 @@
 {% extends 'base.html.twig' %}
+{% form_theme form 'bootstrap_5_layout.html.twig' %}
 
 {% block title %}
     UniFolio - {{ isEdit ? 'Modifier le modèle' : 'Nouveau modèle de portfolio' }}
@@ -8,31 +9,32 @@
     <div class="card mb-3 section-item shadow-sm">
         <div class="card-header d-flex justify-content-between align-items-center bg-light">
             <span class="fw-semibold section-title-label">Section</span>
-            <div class="btn-group btn-group-sm" role="group">
+            <div class="btn-group btn-group-sm" role="group" aria-label="Actions sur la section">
                 <button type="button"
                         class="btn btn-outline-secondary"
                         title="Monter"
                         aria-label="Monter la section"
                         data-action="click->portfolio-template-sections#moveUp">
-                    <i class="fa-solid fa-arrow-up"></i>
+                    <i class="fa-solid fa-arrow-up" aria-hidden="true"></i>
                 </button>
                 <button type="button"
                         class="btn btn-outline-secondary"
                         title="Descendre"
                         aria-label="Descendre la section"
                         data-action="click->portfolio-template-sections#moveDown">
-                    <i class="fa-solid fa-arrow-down"></i>
+                    <i class="fa-solid fa-arrow-down" aria-hidden="true"></i>
                 </button>
                 <button type="button"
                         class="btn btn-outline-danger"
                         title="Supprimer"
                         aria-label="Supprimer la section"
                         data-action="click->portfolio-template-sections#remove">
-                    <i class="fa-solid fa-trash"></i>
+                    <i class="fa-solid fa-trash" aria-hidden="true"></i>
                 </button>
             </div>
         </div>
         <div class="card-body">
+            {{ form_errors(sectionForm) }}
             <div class="row g-3">
                 <div class="col-md-2">
                     {{ form_row(sectionForm.ordre) }}
@@ -66,7 +68,9 @@
                 </li>
                 {% if isEdit and template.id %}
                     <li class="breadcrumb-item">
-                        <a href="{{ path('app_portfolio_template_show', {'id': template.id}) }}">{{ template.nom }}</a>
+                        <a href="{{ path('app_portfolio_template_show', {'id': template.id}) }}">
+                            {{ template.nom ?: ('Modèle #' ~ template.id) }}
+                        </a>
                     </li>
                 {% endif %}
                 <li class="breadcrumb-item active" aria-current="page">
@@ -136,9 +140,11 @@
                 <button type="button"
                         class="btn btn-outline-primary"
                         data-action="click->portfolio-template-sections#add">
-                    <i class="fa-solid fa-plus me-1"></i> Ajouter une section
+                    <i class="fa-solid fa-plus me-1" aria-hidden="true"></i> Ajouter une section
                 </button>
             </div>
+
+            {{ form_errors(form.sections) }}
 
             <div id="sections-container" data-portfolio-template-sections-target="container">
                 {% for sectionForm in form.sections %}
@@ -151,7 +157,7 @@
 
         <div class="d-flex gap-2 mt-4">
             <button type="submit" class="btn btn-primary">
-                <i class="fa-solid fa-floppy-disk me-1"></i>
+                <i class="fa-solid fa-floppy-disk me-1" aria-hidden="true"></i>
                 {{ isEdit ? 'Enregistrer les modifications' : 'Créer le brouillon' }}
             </button>
             <a href="{{ isEdit and template.id ? path('app_portfolio_template_show', {'id': template.id}) : path('app_portfolio_template_index') }}"

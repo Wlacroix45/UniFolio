@@ -20,12 +20,16 @@
                     <h1 class="mb-0">{{ template.nom }}</h1>
                     <span class="badge {{ template.statut.badgeClass }}">{{ template.statut.libelle }}</span>
                 </div>
-                <p class="text-muted mb-0">
-                    Département : <strong>{{ template.departement.libelle }}</strong>
-                    {% if template.enseignant %}
-                        | Auteur : {{ template.enseignant.prenom }} {{ template.enseignant.nom }}
-                    {% endif %}
-                </p>
+                {% if template.departement or template.enseignant %}
+                    <p class="text-muted mb-0">
+                        {% if template.departement %}
+                            Département : <strong>{{ template.departement.libelle }}</strong>
+                        {% endif %}
+                        {% if template.enseignant %}
+                            {% if template.departement %}| {% endif %}Auteur : {{ template.enseignant.prenom }} {{ template.enseignant.nom }}
+                        {% endif %}
+                    </p>
+                {% endif %}
             </div>
 
             {% if canEdit %}
@@ -33,23 +37,38 @@
                     {% if not template.isArchived %}
                         <a href="{{ path('app_portfolio_template_edit', {'id': template.id}) }}"
                            class="btn btn-primary">
-                            <i class="fa-solid fa-pen me-1"></i> Modifier
+                            <i class="fa-solid fa-pen me-1" aria-hidden="true"></i> Modifier
                         </a>
                     {% endif %}
 
                     {% if template.isDraft %}
+                        {% set hasSections = template.sections is not empty %}
                         <form method="post"
                               action="{{ path('app_portfolio_template_publish', {'id': template.id}) }}"
-                              class="d-inline">
+                              class="d-inline"
+                              onsubmit="return confirm('Publier ce modèle ? Il sera disponible pour les étudiants du département.');">
                             <input type="hidden" name="_token"
                                    value="{{ csrf_token('publish_template_' ~ template.id) }}">
-                            <button type="submit" class="btn btn-success">
-                                <i class="fa-solid fa-check me-1"></i> Publier
+                            <button type="submit"
+                                    class="btn btn-success"
+                                    {% if not hasSections %}disabled title="Ajoutez au moins une section avant de publier ce modèle."{% endif %}>
+                                <i class="fa-solid fa-check me-1" aria-hidden="true"></i> Publier
+                            </button>
+                        </form>
+
+                        <form method="post"
+                              action="{{ path('app_portfolio_template_delete', {'id': template.id}) }}"
+                              class="d-inline"
+                              onsubmit="return confirm('Supprimer définitivement ce modèle en brouillon ?');">
+                            <input type="hidden" name="_token"
+                                   value="{{ csrf_token('delete_template_' ~ template.id) }}">
+                            <button type="submit" class="btn btn-outline-danger">
+                                <i class="fa-solid fa-trash me-1" aria-hidden="true"></i> Supprimer
                             </button>
                         </form>
                     {% endif %}
 
-                    {% if not template.isArchived %}
+                    {% if template.isPublished %}
                         <form method="post"
                               action="{{ path('app_portfolio_template_archive', {'id': template.id}) }}"
                               class="d-inline"
@@ -57,7 +76,7 @@
                             <input type="hidden" name="_token"
                                    value="{{ csrf_token('archive_template_' ~ template.id) }}">
                             <button type="submit" class="btn btn-outline-dark">
-                                <i class="fa-solid fa-box-archive me-1"></i> Archiver
+                                <i class="fa-solid fa-box-archive me-1" aria-hidden="true"></i> Archiver
                             </button>
                         </form>
                     {% endif %}
@@ -78,7 +97,7 @@
                     </div>
                     <div class="col-md-4">
                         <strong>Année de BUT :</strong><br>
-                        {{ template.annee ? (template.annee.libelleLong ?? template.annee.libelle) : 'Toutes les années' }}
+                        {{ template.annee ? (template.annee.libelleLong ?: template.annee.libelle) : 'Toutes les années' }}
                     </div>
                     <div class="col-md-4">
                         <strong>Parcours :</strong><br>
@@ -92,8 +111,9 @@
                         <strong class="d-block mb-2">Compétences / niveaux ciblés :</strong>
                         <div class="d-flex flex-wrap gap-2">
                             {% for niveau in template.competencesCibles %}
+                                {% set compLabel = niveau.competences ? (niveau.competences.nomCourt ?: niveau.competences.libelle) : '' %}
                                 <span class="badge bg-light text-dark border">
-                                    {{ niveau.competences ? niveau.competences.nomCourt ~ ' - ' : '' }}{{ niveau.libelle }}
+                                    {{ compLabel is not empty ? compLabel ~ ' - ' : '' }}{{ niveau.libelle }}{% if niveau.ordre %} (Niv. {{ niveau.ordre }}){% endif %}
                                 </span>
                             {% endfor %}
                         </div>
@@ -131,8 +151,9 @@
                             {% if section.competencesCibles is not empty %}
                                 <div class="d-flex flex-wrap gap-2">
                                     {% for niveau in section.competencesCibles %}
+                                        {% set compLabel = niveau.competences ? (niveau.competences.nomCourt ?: niveau.competences.libelle) : '' %}
                                         <span class="badge bg-light text-dark border">
-                                            {{ niveau.competences ? niveau.competences.nomCourt ~ ' - ' : '' }}{{ niveau.libelle }}
+                                            {{ compLabel is not empty ? compLabel ~ ' - ' : '' }}{{ niveau.libelle }}{% if niveau.ordre %} (Niv. {{ niveau.ordre }}){% endif %}
                                         </span>
                                     {% endfor %}
                                 </div>
