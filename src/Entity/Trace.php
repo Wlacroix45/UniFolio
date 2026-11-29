@@ -75,6 +75,14 @@ class Trace
     #[ORM\JoinTable(name: 'trace_apprentissage_critique')]
     private Collection $apprentissagesCritiques;
 
+    #[ORM\ManyToMany(targetEntity: ApcComposanteEssentielle::class)]
+    #[ORM\JoinTable(name: 'trace_composante_essentielle')]
+    private Collection $composantesEssentielles;
+
+    #[ORM\ManyToMany(targetEntity: ApcSituationProfessionnelle::class)]
+    #[ORM\JoinTable(name: 'trace_situation_professionnelle')]
+    private Collection $situationsProfessionnelles;
+
     #[ORM\ManyToOne]
     #[ORM\JoinColumn(onDelete: 'SET NULL')]
     private ?ApcSae $sae = null;
@@ -103,6 +111,8 @@ class Trace
         $this->pages = new ArrayCollection();
         $this->commentaires = new ArrayCollection();
         $this->apprentissagesCritiques = new ArrayCollection();
+        $this->composantesEssentielles = new ArrayCollection();
+        $this->situationsProfessionnelles = new ArrayCollection();
     }
 
     public function getId(): ?int
@@ -375,6 +385,54 @@ class Trace
     public function removeApprentissageCritique(ApcApprentissageCritique $apprentissageCritique): self
     {
         $this->apprentissagesCritiques->removeElement($apprentissageCritique);
+
+        return $this;
+    }
+
+    /**
+     * @return Collection<int, ApcComposanteEssentielle>
+     */
+    public function getComposantesEssentielles(): Collection
+    {
+        return $this->composantesEssentielles;
+    }
+
+    public function addComposanteEssentielle(ApcComposanteEssentielle $composanteEssentielle): self
+    {
+        if (!$this->composantesEssentielles->contains($composanteEssentielle)) {
+            $this->composantesEssentielles->add($composanteEssentielle);
+        }
+
+        return $this;
+    }
+
+    public function removeComposanteEssentielle(ApcComposanteEssentielle $composanteEssentielle): self
+    {
+        $this->composantesEssentielles->removeElement($composanteEssentielle);
+
+        return $this;
+    }
+
+    /**
+     * @return Collection<int, ApcSituationProfessionnelle>
+     */
+    public function getSituationsProfessionnelles(): Collection
+    {
+        return $this->situationsProfessionnelles;
+    }
+
+    public function addSituationProfessionnelle(ApcSituationProfessionnelle $situationProfessionnelle): self
+    {
+        if (!$this->situationsProfessionnelles->contains($situationProfessionnelle)) {
+            $this->situationsProfessionnelles->add($situationProfessionnelle);
+        }
+
+        return $this;
+    }
+
+    public function removeSituationProfessionnelle(ApcSituationProfessionnelle $situationProfessionnelle): self
+    {
+        $this->situationsProfessionnelles->removeElement($situationProfessionnelle);
 
         return $this;
     }

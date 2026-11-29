@@ -9,8 +9,8 @@ use Doctrine\ORM\Mapping as ORM;
  * Champs de synchronisation avec OréBUT.
  *
  * - orebutId : identifiant de l'élément dans OréBUT, pour retrouver l'élément même si son code change.
- * - orebutSnapshot : dernières valeurs reçues d'OréBUT. Une valeur locale différente du snapshot
- *   est une adaptation locale et ne doit pas être écrasée par la synchronisation.
+ * - orebutSnapshot : dernières valeurs reçues d'OréBUT, pour détecter les éléments modifiés.
+ *   Les adaptations locales sont dans AdaptationLocaleTrait.
  * - orebutSupprimeLe : date à laquelle l'élément a disparu d'OréBUT. L'élément est conservé en base.
  */
 trait OrebutSyncTrait

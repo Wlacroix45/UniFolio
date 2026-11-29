@@ -2,15 +2,16 @@
 
 namespace App\Entity;
 
+use App\Entity\Traits\AdaptationLocaleTrait;
 use App\Entity\Traits\OrebutSyncTrait;
 use App\Repository\ApcRessourceRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: ApcRessourceRepository::class)]
-#[ORM\UniqueConstraint(name: 'uniq_ressource_semestre_code_matiere', columns: ['semestre_id', 'code_matiere'])]
 class ApcRessource
 {
+    use AdaptationLocaleTrait;
     use OrebutSyncTrait;
 
     #[ORM\Id]
@@ -27,8 +28,11 @@ class ApcRessource
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $description = null;
 
+    #[ORM\Column(nullable: true)]
+    private ?int $semestreOrdre = null;
+
     #[ORM\ManyToOne]
-    private ?Semestre $semestre = null;
+    private ?ApcReferentiel $referentiel = null;
 
     public function __toString(): string
     {
@@ -76,14 +80,26 @@ class ApcRessource
         return $this;
     }
 
-    public function getSemestre(): ?Semestre
+    public function getSemestreOrdre(): ?int
     {
-        return $this->semestre;
+        return $this->semestreOrdre;
     }
 
-    public function setSemestre(?Semestre $semestre): self
+    public function setSemestreOrdre(?int $semestreOrdre): self
     {
-        $this->semestre = $semestre;
+        $this->semestreOrdre = $semestreOrdre;
+
+        return $this;
+    }
+
+    public function getReferentiel(): ?ApcReferentiel
+    {
+        return $this->referentiel;
+    }
+
+    public function setReferentiel(?ApcReferentiel $referentiel): self
+    {
+        $this->referentiel = $referentiel;
 
         return $this;
     }

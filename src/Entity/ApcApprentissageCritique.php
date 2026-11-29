@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use App\Entity\Traits\AdaptationLocaleTrait;
 use App\Entity\Traits\OrebutSyncTrait;
 use App\Repository\ApcApprentissageCritiqueRepository;
 use Doctrine\DBAL\Types\Types;
@@ -11,6 +12,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\UniqueConstraint(name: 'uniq_ac_niveau_code', columns: ['niveaux_id', 'code'])]
 class ApcApprentissageCritique
 {
+    use AdaptationLocaleTrait;
     use OrebutSyncTrait;
 
     #[ORM\Id]

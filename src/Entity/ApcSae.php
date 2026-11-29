@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use App\Entity\Traits\AdaptationLocaleTrait;
 use App\Entity\Traits\OrebutSyncTrait;
 use App\Repository\ApcSaeRepository;
 use Doctrine\Common\Collections\ArrayCollection;
@@ -10,9 +11,9 @@ use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
 
 #[ORM\Entity(repositoryClass: ApcSaeRepository::class)]
-#[ORM\UniqueConstraint(name: 'uniq_sae_semestre_code_matiere', columns: ['semestre_id', 'code_matiere'])]
 class ApcSae
 {
+    use AdaptationLocaleTrait;
     use OrebutSyncTrait;
 
     #[ORM\Id]
@@ -32,8 +33,11 @@ class ApcSae
     #[ORM\Column(type: Types::BOOLEAN)]
     private bool $portfolio = false;
 
+    #[ORM\Column(nullable: true)]
+    private ?int $semestreOrdre = null;
+
     #[ORM\ManyToOne]
-    private ?Semestre $semestre = null;
+    private ?ApcReferentiel $referentiel = null;
 
     #[ORM\ManyToMany(targetEntity: ApcApprentissageCritique::class)]
     #[ORM\JoinTable(name: 'apc_sae_apprentissage_critique')]
@@ -107,14 +111,26 @@ class ApcSae
         return $this;
     }
 
-    public function getSemestre(): ?Semestre
+    public function getSemestreOrdre(): ?int
     {
-        return $this->semestre;
+        return $this->semestreOrdre;
     }
 
-    public function setSemestre(?Semestre $semestre): self
+    public function setSemestreOrdre(?int $semestreOrdre): self
     {
-        $this->semestre = $semestre;
+        $this->semestreOrdre = $semestreOrdre;
+
+        return $this;
+    }
+
+    public function getReferentiel(): ?ApcReferentiel
+    {
+        return $this->referentiel;
+    }
+
+    public function setReferentiel(?ApcReferentiel $referentiel): self
+    {
+        $this->referentiel = $referentiel;
 
         return $this;
     }

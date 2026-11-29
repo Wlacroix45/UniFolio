@@ -2,6 +2,7 @@
 
 namespace App\Entity;
 
+use App\Entity\Traits\AdaptationLocaleTrait;
 use App\Entity\Traits\OrebutSyncTrait;
 use App\Repository\ApcSituationProfessionnelleRepository;
 use Doctrine\DBAL\Types\Types;
@@ -10,6 +11,7 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: ApcSituationProfessionnelleRepository::class)]
 class ApcSituationProfessionnelle
 {
+    use AdaptationLocaleTrait;
     use OrebutSyncTrait;
 
     #[ORM\Id]
