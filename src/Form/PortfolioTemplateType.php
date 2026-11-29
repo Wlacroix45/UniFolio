@@ -8,8 +8,10 @@ use App\Entity\ApcParcours;
 use App\Entity\ApcReferentiel;
 use App\Entity\Departement;
 use App\Entity\PortfolioTemplate;
-use Doctrine\ORM\EntityRepository;
-use Doctrine\ORM\QueryBuilder;
+use App\Repository\AnneeRepository;
+use App\Repository\ApcNiveauRepository;
+use App\Repository\ApcParcoursRepository;
+use App\Repository\ApcReferentielRepository;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
 use Symfony\Component\Form\Extension\Core\Type\CollectionType;
@@ -20,28 +22,37 @@ use Symfony\Component\OptionsResolver\OptionsResolver;
 
 class PortfolioTemplateType extends AbstractType
 {
+    public function __construct(
+        private readonly ApcReferentielRepository $apcReferentielRepository,
+        private readonly AnneeRepository $anneeRepository,
+        private readonly ApcParcoursRepository $apcParcoursRepository,
+        private readonly ApcNiveauRepository $apcNiveauRepository,
+    ) {
+    }
+
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
-        /** @var Departement|null $departement */
+        /** @var Departement $departement */
         $departement = $options['departement'];
+
+        $referentiels = $this->apcReferentielRepository->findByDepartement($departement);
+        $annees = $this->anneeRepository->findActivesByDepartement($departement);
+        $parcours = $this->apcParcoursRepository->findActifsByDepartement($departement);
+        $niveauxChoices = $this->apcNiveauRepository->findByDepartement($departement);
 
         $builder
             ->add('nom', TextType::class, [
                 'label' => 'Nom du modèle',
-                'label_attr' => ['class' => 'form-label'],
                 'attr' => [
-                    'class' => 'form-control',
                     'placeholder' => 'Ex. Portfolio de stage BUT2',
-                    'maxlength' => 255,
+                    'maxlength' => 100,
                 ],
                 'required' => true,
             ])
             ->add('description', TextareaType::class, [
                 'label' => 'Description',
-                'label_attr' => ['class' => 'form-label'],
                 'required' => false,
                 'attr' => [
-                    'class' => 'form-control',
                     'rows' => 3,
                     'placeholder' => 'Objectifs pédagogiques et contexte du portfolio guidé...',
                 ],
@@ -51,91 +62,57 @@ class PortfolioTemplateType extends AbstractType
                 'required' => false,
                 'placeholder' => 'Sélectionner un référentiel (PN)',
                 'label' => 'Référentiel (PN)',
-                'label_attr' => ['class' => 'form-label'],
-                'choice_label' => function (ApcReferentiel $referentiel): string {
+                'choices' => $referentiels,
+                'choice_label' => static function (ApcReferentiel $referentiel): string {
                     $anneePub = $referentiel->getAnneePublication();
 
-                    return $anneePub !== null
+                    return null !== $anneePub
                         ? sprintf('%s (%d)', $referentiel->getLibelle() ?? 'Référentiel', $anneePub)
                         : ($referentiel->getLibelle() ?? 'Référentiel');
                 },
-                'query_builder' => function (EntityRepository $er) use ($departement): QueryBuilder {
-                    $qb = $er->createQueryBuilder('r')
-                        ->orderBy('r.annee_publication', 'DESC')
-                        ->addOrderBy('r.libelle', 'ASC');
-
-                    if ($departement !== null) {
-                        $qb->andWhere('r.departement = :departement')
-                            ->setParameter('departement', $departement);
-                    }
-
-                    return $qb;
-                },
-                'attr' => ['class' => 'form-select'],
             ])
             ->add('annee', EntityType::class, [
                 'class' => Annee::class,
                 'required' => false,
                 'placeholder' => 'Toutes les années',
                 'label' => 'Année de BUT ciblée',
-                'label_attr' => ['class' => 'form-label'],
-                'choice_label' => fn (Annee $annee): string =>
-                    $annee->getLibelleLong() ?? $annee->getLibelle() ?? sprintf('Année #%d', $annee->getId() ?? 0),
-                'query_builder' => function (EntityRepository $er) use ($departement): QueryBuilder {
-                    $qb = $er->createQueryBuilder('a')
-                        ->leftJoin('a.diplome', 'd')
-                        ->orderBy('a.ordre', 'ASC')
-                        ->addOrderBy('a.libelle', 'ASC');
+                'choices' => $annees,
+                'choice_label' => static function (Annee $annee): string {
+                    $anneeLabel = $annee->getLibelleLong()
+                        ?: ($annee->getLibelle() ?: sprintf('Année #%d', $annee->getId() ?? 0));
+                    $diplomeLabel = $annee->getDiplome()?->getSigle() ?: $annee->getDiplome()?->getLibelle();
 
-                    if ($departement !== null) {
-                        $qb->andWhere('d.departement = :departement')
-                            ->setParameter('departement', $departement);
-                    }
-
-                    return $qb;
+                    return null !== $diplomeLabel && '' !== $diplomeLabel
+                        ? sprintf('%s - %s', $diplomeLabel, $anneeLabel)
+                        : $anneeLabel;
                 },
-                'attr' => ['class' => 'form-select'],
             ])
             ->add('apcParcours', EntityType::class, [
                 'class' => ApcParcours::class,
                 'required' => false,
                 'placeholder' => 'Tous les parcours (optionnel)',
                 'label' => 'Parcours ciblé (optionnel)',
-                'label_attr' => ['class' => 'form-label'],
-                'choice_label' => function (ApcParcours $parcours): string {
-                    $code = $parcours->getCode();
+                'choices' => $parcours,
+                'choice_label' => static function (ApcParcours $apcParcours): string {
+                    $code = $apcParcours->getCode();
 
-                    return $code !== null && $code !== ''
-                        ? sprintf('%s (%s)', $parcours->getLibelle() ?? '', $code)
-                        : ($parcours->getLibelle() ?? '');
+                    return null !== $code && '' !== $code
+                        ? sprintf('%s (%s)', $apcParcours->getLibelle() ?? '', $code)
+                        : ($apcParcours->getLibelle() ?? '');
                 },
-                'query_builder' => function (EntityRepository $er) use ($departement): QueryBuilder {
-                    $qb = $er->createQueryBuilder('p')
-                        ->leftJoin('p.ApcReferentiel', 'r')
-                        ->orderBy('p.libelle', 'ASC');
-
-                    if ($departement !== null) {
-                        $qb->andWhere('r.departement = :departement')
-                            ->setParameter('departement', $departement);
-                    }
-
-                    return $qb;
-                },
-                'attr' => ['class' => 'form-select'],
             ])
             ->add('competencesCibles', EntityType::class, [
                 'class' => ApcNiveau::class,
                 'multiple' => true,
                 'required' => false,
                 'label' => 'Compétences / niveaux ciblés',
-                'label_attr' => ['class' => 'form-label'],
                 'help' => 'Maintenez Ctrl (ou Cmd) pour sélectionner plusieurs niveaux de compétence.',
-                'choice_label' => fn (ApcNiveau $niveau): string =>
+                'choices' => $niveauxChoices,
+                'choice_label' => static fn (ApcNiveau $niveau): string =>
                     TemplateSectionType::buildNiveauChoiceLabel($niveau),
-                'query_builder' => fn (EntityRepository $er): QueryBuilder =>
-                    TemplateSectionType::createNiveauQueryBuilder($er, $departement),
+                'group_by' => static fn (ApcNiveau $niveau): string =>
+                    TemplateSectionType::buildNiveauGroupLabel($niveau),
                 'attr' => [
-                    'class' => 'form-select',
                     'size' => 6,
                 ],
             ])
@@ -143,6 +120,7 @@ class PortfolioTemplateType extends AbstractType
                 'entry_type' => TemplateSectionType::class,
                 'entry_options' => [
                     'departement' => $departement,
+                    'niveaux_choices' => $niveauxChoices,
                     'label' => false,
                 ],
                 'allow_add' => true,
@@ -157,8 +135,8 @@ class PortfolioTemplateType extends AbstractType
     {
         $resolver->setDefaults([
             'data_class' => PortfolioTemplate::class,
-            'departement' => null,
         ]);
-        $resolver->setAllowedTypes('departement', [Departement::class, 'null']);
+        $resolver->setRequired('departement');
+        $resolver->setAllowedTypes('departement', Departement::class);
     }
 }

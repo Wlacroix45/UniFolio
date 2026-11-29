@@ -19,103 +19,124 @@ class TemplateSectionType extends AbstractType
 {
     public function buildForm(FormBuilderInterface $builder, array $options): void
     {
-        /** @var Departement|null $departement */
+        /** @var Departement $departement */
         $departement = $options['departement'];
+        /** @var list<ApcNiveau>|null $niveauxChoices */
+        $niveauxChoices = $options['niveaux_choices'];
+
+        $competencesOptions = [
+            'class' => ApcNiveau::class,
+            'multiple' => true,
+            'required' => false,
+            'label' => 'Compétences / niveaux ciblés (optionnel)',
+            'help' => 'Si vide, les compétences ciblées du modèle seront appliquées par défaut. '
+                . 'Maintenez Ctrl (ou Cmd) pour sélectionner plusieurs niveaux.',
+            'choice_label' => static fn (ApcNiveau $niveau): string => self::buildNiveauChoiceLabel($niveau),
+            'group_by' => static fn (ApcNiveau $niveau): string => self::buildNiveauGroupLabel($niveau),
+            'attr' => [
+                'size' => 4,
+            ],
+        ];
+        if (null !== $niveauxChoices) {
+            $competencesOptions['choices'] = $niveauxChoices;
+        } else {
+            $competencesOptions['query_builder'] = static fn (EntityRepository $er): QueryBuilder =>
+                self::createNiveauQueryBuilder($er, $departement);
+        }
 
         $builder
             ->add('ordre', IntegerType::class, [
                 'label' => 'Ordre',
-                'label_attr' => ['class' => 'form-label'],
                 'attr' => [
-                    'class' => 'form-control section-ordre-input',
+                    'class' => 'section-ordre-input',
                     'min' => 1,
                 ],
             ])
             ->add('titre', TextType::class, [
                 'label' => 'Titre de la section',
-                'label_attr' => ['class' => 'form-label'],
                 'attr' => [
-                    'class' => 'form-control',
                     'placeholder' => 'Ex. Analyse réflexive 1, Bilan de stage...',
-                    'maxlength' => 255,
+                    'maxlength' => 100,
                 ],
                 'required' => true,
             ])
             ->add('consigne', TextareaType::class, [
                 'label' => 'Consignes / description',
-                'label_attr' => ['class' => 'form-label'],
                 'required' => false,
                 'attr' => [
-                    'class' => 'form-control',
                     'rows' => 3,
                     'placeholder' => 'Attendus pédagogiques, nombre de traces conseillé, format...',
                 ],
             ])
             ->add('questionReflexivePrompt', TextareaType::class, [
                 'label' => 'Question réflexive (guide étudiant)',
-                'label_attr' => ['class' => 'form-label'],
                 'required' => false,
                 'help' => 'Optionnel : consigne réflexive affichée à l\'étudiant pour cette section.',
                 'attr' => [
-                    'class' => 'form-control',
                     'rows' => 2,
                     'placeholder' => 'Ex. Quelle compétence avez-vous mobilisée et comment justifiez-vous votre démarche ?',
                 ],
             ])
-            ->add('competencesCibles', EntityType::class, [
-                'class' => ApcNiveau::class,
-                'multiple' => true,
-                'required' => false,
-                'label' => 'Compétences / niveaux ciblés (optionnel)',
-                'label_attr' => ['class' => 'form-label'],
-                'help' => 'Si vide, les compétences ciblées du modèle seront appliquées par défaut.',
-                'choice_label' => fn (ApcNiveau $niveau) => self::buildNiveauChoiceLabel($niveau),
-                'query_builder' => fn (EntityRepository $er) => self::createNiveauQueryBuilder($er, $departement),
-                'attr' => [
-                    'class' => 'form-select',
-                    'size' => 4,
-                ],
-            ]);
+            ->add('competencesCibles', EntityType::class, $competencesOptions);
     }
 
     public static function buildNiveauChoiceLabel(ApcNiveau $niveau): string
     {
         $competence = $niveau->getCompetences();
-        $competenceLabel = $competence?->getNomCourt() ?? $competence?->getLibelle() ?? '';
+        $competenceLabel = $competence?->getNomCourt() ?: ($competence?->getLibelle() ?: '');
         $ordre = $niveau->getOrdre();
 
         return trim(sprintf(
             '%s%s%s',
-            $competenceLabel !== '' ? $competenceLabel . ' - ' : '',
+            '' !== $competenceLabel ? $competenceLabel . ' - ' : '',
             $niveau->getLibelle() ?? '',
-            $ordre !== null ? sprintf(' (Niv. %d)', $ordre) : ''
+            null !== $ordre ? sprintf(' (Niv. %d)', $ordre) : ''
         ));
+    }
+
+    public static function buildNiveauGroupLabel(ApcNiveau $niveau): string
+    {
+        $competence = $niveau->getCompetences();
+        if (null === $competence) {
+            return 'Autres';
+        }
+
+        $competenceLabel = $competence->getLibelle() ?: ($competence->getNomCourt() ?: 'Compétence');
+        $referentiel = $competence->getReferentiel();
+        if (null === $referentiel) {
+            return $competenceLabel;
+        }
+
+        $anneePub = $referentiel->getAnneePublication();
+        $refLabel = $referentiel->getLibelle() ?: 'Référentiel';
+
+        return null !== $anneePub
+            ? sprintf('%s (%s - %d)', $competenceLabel, $refLabel, $anneePub)
+            : sprintf('%s (%s)', $competenceLabel, $refLabel);
     }
 
     public static function createNiveauQueryBuilder(
         EntityRepository $er,
-        ?Departement $departement
+        Departement $departement
     ): QueryBuilder {
-        $qb = $er->createQueryBuilder('n')
-            ->leftJoin('n.competences', 'c')
-            ->leftJoin('c.referentiel', 'r')
-            ->orderBy('c.libelle', 'ASC')
+        return $er->createQueryBuilder('n')
+            ->leftJoin('n.competences', 'c')->addSelect('c')
+            ->leftJoin('c.referentiel', 'r')->addSelect('r')
+            ->andWhere('r.departement = :departement')
+            ->setParameter('departement', $departement)
+            ->orderBy('r.annee_publication', 'DESC')
+            ->addOrderBy('c.libelle', 'ASC')
             ->addOrderBy('n.ordre', 'ASC');
-
-        if ($departement !== null) {
-            $qb->andWhere('r.departement = :departement')
-                ->setParameter('departement', $departement);
-        }
-
-        return $qb;
     }
 
     public function configureOptions(OptionsResolver $resolver): void
     {
         $resolver->setDefaults([
             'data_class' => TemplateSection::class,
-            'departement' => null,
+            'niveaux_choices' => null,
         ]);
-        $resolver->setAllowedTypes('departement', [Departement::class, 'null']);
+        $resolver->setRequired('departement');
+        $resolver->setAllowedTypes('departement', Departement::class);
+        $resolver->setAllowedTypes('niveaux_choices', ['array', 'null']);
     }
 }

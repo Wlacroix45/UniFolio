@@ -8,6 +8,8 @@
 namespace App\Repository;
 
 use App\Entity\ApcNiveau;
+use App\Entity\Departement;
+use App\Form\TemplateSectionType;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -24,6 +26,16 @@ class ApcNiveauRepository extends ServiceEntityRepository
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, ApcNiveau::class);
+    }
+
+    /**
+     * @return ApcNiveau[]
+     */
+    public function findByDepartement(Departement $departement): array
+    {
+        return TemplateSectionType::createNiveauQueryBuilder($this, $departement)
+            ->getQuery()
+            ->getResult();
     }
 
     public function findMaxId()
