@@ -6,10 +6,13 @@ use App\Entity\Annee;
 use App\Entity\ApcNiveau;
 use App\Entity\ApcReferentiel;
 use App\Entity\Departement;
+use App\Entity\Diplome;
 use App\Entity\Etudiant;
 use App\Entity\Page;
 use App\Entity\PortfolioTemplate;
+use App\Entity\Semestre;
 use App\Entity\TemplateSection;
+use App\Enum\PortfolioTemplateStatusEnum;
 use App\Service\PortfolioTemplateSnapshotService;
 use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
@@ -38,10 +41,55 @@ class PortfolioTemplateSnapshotServiceTest extends TestCase
 
         $service = new PortfolioTemplateSnapshotService($em);
         $archived = (new PortfolioTemplate())->setNom('Archivé');
+        $archived->addSection((new TemplateSection())->setOrdre(1)->setTitre('Section 1'));
+        $archived->publish();
         $archived->archive();
 
         $this->expectException(\DomainException::class);
         $service->createSnapshot($archived, new Etudiant());
+    }
+
+    public function testCreateSnapshotRejectsTemplateWithoutSections(): void
+    {
+        $em = $this->createMock(EntityManagerInterface::class);
+        $em->expects($this->never())->method('persist');
+        $em->expects($this->never())->method('flush');
+
+        $service = new PortfolioTemplateSnapshotService($em);
+        $emptyPublished = (new PortfolioTemplate())
+            ->setNom('Sans sections')
+            ->setStatut(PortfolioTemplateStatusEnum::PUBLIE);
+
+        $this->expectException(\DomainException::class);
+        $service->createSnapshot($emptyPublished, new Etudiant());
+    }
+
+    public function testCreateSnapshotRejectsCrossDepartmentStudent(): void
+    {
+        $em = $this->createMock(EntityManagerInterface::class);
+        $em->expects($this->never())->method('persist');
+        $em->expects($this->never())->method('flush');
+
+        $deptInfo = (new Departement())->setId(1)->setLibelle('INFO');
+        $deptGea = (new Departement())->setId(2)->setLibelle('GEA');
+
+        $diplomeGea = (new Diplome())->setId(10)->setLibelle('BUT GEA');
+        $diplomeGea->setDepartement($deptGea);
+        $anneeGea = (new Annee())->setId(20)->setLibelle('BUT1')->setDiplome($diplomeGea);
+        $semestreGea = (new Semestre())->setAnnee($anneeGea);
+        $etudiantGea = new Etudiant();
+        $etudiantGea->setSemestre($semestreGea);
+
+        $template = (new PortfolioTemplate())
+            ->setNom('Modèle INFO')
+            ->setDepartement($deptInfo);
+        $template->addSection((new TemplateSection())->setOrdre(1)->setTitre('Intro'));
+        $template->publish();
+
+        $service = new PortfolioTemplateSnapshotService($em);
+
+        $this->expectException(\DomainException::class);
+        $service->createSnapshot($template, $etudiantGea);
     }
 
     public function testCreateSnapshotCopiesTemplateAndSections(): void
@@ -92,6 +140,7 @@ class PortfolioTemplateSnapshotServiceTest extends TestCase
         $this->assertSame($template, $portfolio->getPortfolioTemplate());
         $this->assertSame($referentiel, $portfolio->getApcReferentiel());
         $this->assertSame($annee, $portfolio->getAnnee());
+        $this->assertNotNull($portfolio->getDateModification());
         $this->assertSame('Portfolio de stage BUT2', $portfolio->getIntitule());
         $this->assertSame('Portfolio de stage BUT2', $portfolio->getSnapshotTemplateNom());
         $this->assertSame('Consigne globale du stage', $portfolio->getDescription());
@@ -102,6 +151,7 @@ class PortfolioTemplateSnapshotServiceTest extends TestCase
         $this->assertCount(2, $ordrePages);
         $this->assertSame(1, $ordrePages[0]->getOrdre());
         $this->assertSame('Analyse réflexive 1', $ordrePages[0]->getPage()?->getIntitule());
+        $this->assertNull($ordrePages[0]->getPage()?->getDescription());
         $this->assertSame('Décrire une réalisation', $ordrePages[0]->getPage()?->getConsigne());
         $this->assertSame(
             'Pourquoi avoir choisi cette approche ?',
@@ -112,12 +162,56 @@ class PortfolioTemplateSnapshotServiceTest extends TestCase
         // Section 2 sans compétence spécifique -> hérite du modèle
         $this->assertSame(2, $ordrePages[1]->getOrdre());
         $this->assertSame('Bilan final', $ordrePages[1]->getPage()?->getIntitule());
+        $this->assertNull($ordrePages[1]->getPage()?->getDescription());
         $this->assertSame([$nivGlobal], $ordrePages[1]->getPage()?->getCompetencesCibles()->toArray());
+    }
+
+    public function testCreateSnapshotFallsBackToStudentAnneeWhenTemplateAnneeIsNull(): void
+    {
+        $em = $this->createStub(EntityManagerInterface::class);
+        $service = new PortfolioTemplateSnapshotService($em);
+
+        $departement = (new Departement())->setId(1)->setLibelle('INFO');
+        $diplome = (new Diplome())->setId(10)->setLibelle('BUT INFO');
+        $diplome->setDepartement($departement);
+        $etudiantAnnee = (new Annee())->setId(20)->setLibelle('BUT2')->setDiplome($diplome);
+        $semestre = (new Semestre())->setAnnee($etudiantAnnee);
+        $etudiant = new Etudiant();
+        $etudiant->setSemestre($semestre);
+
+        $template = (new PortfolioTemplate())
+            ->setNom('Modèle toutes années')
+            ->setDepartement($departement)
+            ->setAnnee(null);
+        $template->addSection((new TemplateSection())->setOrdre(1)->setTitre('Intro')->setConsigne('Consigne'));
+        $template->publish();
+
+        $portfolio = $service->createSnapshot($template, $etudiant);
+
+        $this->assertSame($etudiantAnnee, $portfolio->getAnnee());
+        $this->assertNotNull($portfolio->getDateModification());
+        $this->assertNull($portfolio->getPages()->first()->getDescription());
+        $this->assertSame('Consigne', $portfolio->getPages()->first()->getConsigne());
+    }
+
+    public function testCreateSnapshotWithFlushFalseDoesNotFlush(): void
+    {
+        $em = $this->createMock(EntityManagerInterface::class);
+        $em->expects($this->atLeastOnce())->method('persist');
+        $em->expects($this->never())->method('flush');
+
+        $service = new PortfolioTemplateSnapshotService($em);
+        $template = (new PortfolioTemplate())->setNom('Modèle sans flush');
+        $template->addSection((new TemplateSection())->setOrdre(1)->setTitre('Section 1'));
+        $template->publish();
+
+        $portfolio = $service->createSnapshot($template, new Etudiant(), false);
+        $this->assertTrue($portfolio->isGuided());
     }
 
     public function testSnapshotIsIndependentFromTemplateChanges(): void
     {
-        $em = $this->createMock(EntityManagerInterface::class);
+        $em = $this->createStub(EntityManagerInterface::class);
         $service = new PortfolioTemplateSnapshotService($em);
 
         $template = (new PortfolioTemplate())
@@ -151,8 +245,10 @@ class PortfolioTemplateSnapshotServiceTest extends TestCase
         /** @var Page $secondPage */
         $secondPage = $ordrePages[1]->getPage();
         $this->assertSame('Analyse réflexive 1', $firstPage->getIntitule());
+        $this->assertNull($firstPage->getDescription());
         $this->assertSame('Consigne 1', $firstPage->getConsigne());
         $this->assertSame('Bilan final', $secondPage->getIntitule());
+        $this->assertNull($secondPage->getDescription());
         $this->assertSame('Consigne 2', $secondPage->getConsigne());
     }
 }

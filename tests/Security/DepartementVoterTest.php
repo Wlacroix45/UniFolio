@@ -13,6 +13,7 @@ use App\Entity\Etudiant;
 use App\Entity\Portfolio;
 use App\Entity\PortfolioTemplate;
 use App\Entity\Semestre;
+use App\Entity\TemplateSection;
 use App\Entity\Trace;
 use App\Entity\Users;
 use App\Enum\DepartementRoleEnum;
@@ -180,18 +181,33 @@ class DepartementVoterTest extends TestCase
     {
         $templateInfo = (new PortfolioTemplate())
             ->setNom('Modèle INFO')
+            ->setDepartement($this->deptInfo)
+            ->addSection((new TemplateSection())->setOrdre(1)->setTitre('Section 1'))
+            ->publish();
+        $templateInfoDraft = (new PortfolioTemplate())
+            ->setNom('Brouillon INFO')
             ->setDepartement($this->deptInfo);
+        $templateInfoArchived = (new PortfolioTemplate())
+            ->setNom('Archivé INFO')
+            ->setDepartement($this->deptInfo)
+            ->addSection((new TemplateSection())->setOrdre(1)->setTitre('Section 1'))
+            ->publish()
+            ->archive();
         $templateGea = (new PortfolioTemplate())
             ->setNom('Modèle GEA')
-            ->setDepartement($this->deptGea);
+            ->setDepartement($this->deptGea)
+            ->addSection((new TemplateSection())->setOrdre(1)->setTitre('Section 1'))
+            ->publish();
         $templateChimie = (new PortfolioTemplate())
             ->setNom('Modèle CHIMIE')
             ->setDepartement($this->deptChimie);
+        $templateNoDept = (new PortfolioTemplate())
+            ->setNom('Modèle sans département');
 
         // ROLE_ADMIN -> accès complet sur tous les modèles
         $admin = (new Users())->setRoles(['ROLE_ADMIN']);
         $adminToken = $this->createToken($admin);
-        foreach ([$templateInfo, $templateGea, $templateChimie] as $tpl) {
+        foreach ([$templateInfo, $templateInfoDraft, $templateGea, $templateChimie] as $tpl) {
             $this->assertSame(VoterInterface::ACCESS_GRANTED, $this->voter->vote($adminToken, $tpl, [DepartementVoter::VIEW]));
             $this->assertSame(VoterInterface::ACCESS_GRANTED, $this->voter->vote($adminToken, $tpl, [DepartementVoter::EDIT]));
         }
@@ -205,14 +221,17 @@ class DepartementVoterTest extends TestCase
 
         $this->assertSame(VoterInterface::ACCESS_GRANTED, $this->voter->vote($teacherToken, $templateInfo, [DepartementVoter::VIEW]));
         $this->assertSame(VoterInterface::ACCESS_GRANTED, $this->voter->vote($teacherToken, $templateInfo, [DepartementVoter::EDIT]));
+        $this->assertSame(VoterInterface::ACCESS_GRANTED, $this->voter->vote($teacherToken, $templateInfoDraft, [DepartementVoter::VIEW]));
 
         $this->assertSame(VoterInterface::ACCESS_GRANTED, $this->voter->vote($teacherToken, $templateGea, [DepartementVoter::VIEW]));
         $this->assertSame(VoterInterface::ACCESS_DENIED, $this->voter->vote($teacherToken, $templateGea, [DepartementVoter::EDIT]));
 
         $this->assertSame(VoterInterface::ACCESS_DENIED, $this->voter->vote($teacherToken, $templateChimie, [DepartementVoter::VIEW]));
         $this->assertSame(VoterInterface::ACCESS_DENIED, $this->voter->vote($teacherToken, $templateChimie, [DepartementVoter::EDIT]));
+        $this->assertSame(VoterInterface::ACCESS_DENIED, $this->voter->vote($teacherToken, $templateNoDept, [DepartementVoter::VIEW]));
+        $this->assertSame(VoterInterface::ACCESS_DENIED, $this->voter->vote($teacherToken, $templateNoDept, [DepartementVoter::EDIT]));
 
-        // Étudiant de INFO -> VIEW sur INFO, refusé sur EDIT et sur GEA
+        // Étudiant de INFO -> VIEW uniquement sur PUBLIE dans INFO, refusé sur BROUILLON/ARCHIVE/EDIT/GEA
         $diplome = new Diplome();
         $diplome->setDepartement($this->deptInfo);
         $annee = (new Annee())->setDiplome($diplome);
@@ -223,6 +242,8 @@ class DepartementVoterTest extends TestCase
         $studentToken = $this->createToken($studentUser);
 
         $this->assertSame(VoterInterface::ACCESS_GRANTED, $this->voter->vote($studentToken, $templateInfo, [DepartementVoter::VIEW]));
+        $this->assertSame(VoterInterface::ACCESS_DENIED, $this->voter->vote($studentToken, $templateInfoDraft, [DepartementVoter::VIEW]));
+        $this->assertSame(VoterInterface::ACCESS_DENIED, $this->voter->vote($studentToken, $templateInfoArchived, [DepartementVoter::VIEW]));
         $this->assertSame(VoterInterface::ACCESS_DENIED, $this->voter->vote($studentToken, $templateInfo, [DepartementVoter::EDIT]));
         $this->assertSame(VoterInterface::ACCESS_DENIED, $this->voter->vote($studentToken, $templateGea, [DepartementVoter::VIEW]));
     }
