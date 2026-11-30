@@ -40,4 +40,10 @@ final class RapportSynchro
 
         return true;
     }
+
+    public function aDetailler(): bool
+    {
+        return [] !== $this->modifies || [] !== $this->supprimes || [] !== $this->restaures
+            || [] !== $this->valeursLocalesRemplacees || [] !== $this->liensRetires;
+    }
 }

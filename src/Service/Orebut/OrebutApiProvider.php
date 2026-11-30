@@ -110,6 +110,25 @@ class OrebutApiProvider implements ReferentielProvider
         );
     }
 
+    public function sigles(int $annee): array
+    {
+        $sigles = [];
+        foreach ($this->get('/departements', $annee) as $specialite) {
+            if (is_array($specialite) && '' !== trim((string) ($specialite['sigle'] ?? ''))) {
+                $sigles[] = $specialite['sigle'];
+            }
+        }
+
+        if ([] === $sigles) {
+            throw new ImportException(
+                ImportErrorType::DonneesInvalides,
+                sprintf('Aucune spécialité dans OréBUT (PN %d).', $annee)
+            );
+        }
+
+        return $sigles;
+    }
+
     private function specialite(string $sigle, int $annee): array
     {
         foreach ($this->get('/departements', $annee) as $specialite) {
