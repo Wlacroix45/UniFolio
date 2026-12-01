@@ -53,7 +53,9 @@ else
     php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
 fi
 
-php bin/console doctrine:fixtures:load -n || true
+if [ "$APP_ENV" = "dev" ]; then
+    php bin/console doctrine:fixtures:load -n || true
+fi
 
 #installation des assets Symfony
 echo "==> Installation des assets Symfony..."

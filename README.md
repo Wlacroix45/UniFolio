@@ -140,6 +140,30 @@ colonnes requises : nom, prenom, mail. role en option.
 
 --export ecrit les identifiants crees dans un csv : nom, prenom, username, password.
 
+## import des référentiels OréBUT
+
+Un seul département :
+
+```bash
+php bin/console app:orebut:sync MMI 2021
+```
+
+arguments : sigle OréBUT (ou ID / libellé d'un département existant ayant un sigle), puis année du PN. le département est créé s'il n'existe pas.
+
+Tous les départements d'OréBUT, pour une ou plusieurs années de PN :
+
+```bash
+php bin/console app:orebut:sync-all 2021
+php bin/console app:orebut:sync-all 2021 2027
+```
+
+-v affiche aussi le détail des éléments ajoutés, des liens ajoutés et des liens ignorés.
+
+```bash
+php bin/console app:orebut:sync MMI 2021 -v
+php bin/console app:orebut:sync-all 2021 -v
+```
+
 ## tests
 
 ```bash
