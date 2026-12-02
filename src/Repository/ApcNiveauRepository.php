@@ -79,7 +79,7 @@ class ApcNiveauRepository extends ServiceEntityRepository
 
     public function findByAnneeParcours($annee, $parcours)
     {
-        return $this->createQueryBuilder('n')
+        $niveaux = $this->createQueryBuilder('n')
             ->innerJoin('n.apcParcours', 'p')
             ->where('n.ordre = :ordre')
             ->andWhere('p.id = :parcours')
@@ -87,6 +87,20 @@ class ApcNiveauRepository extends ServiceEntityRepository
             ->setParameter('parcours', $parcours->getId())
             ->getQuery()
             ->getResult();
+
+        if ([] === $niveaux && null !== $parcours->getApcReferentiel()) {
+            return $this->createQueryBuilder('n')
+                ->innerJoin('n.competences', 'c')
+                ->where('n.ordre = :ordre')
+                ->andWhere('c.referentiel = :referentiel')
+                ->setParameter('ordre', $annee->getOrdre())
+                ->setParameter('referentiel', $parcours->getApcReferentiel())
+                ->orderBy('n.id', 'ASC')
+                ->getQuery()
+                ->getResult();
+        }
+
+        return $niveaux;
     }
 
     public function findByGroupe($competence, $groupe)
