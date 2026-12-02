@@ -10,6 +10,7 @@ namespace App\Components\Trace\TypeTrace;
 use App\Components\Trace\Form\TraceTypeImageType;
 use App\Repository\TraceRepository;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
+use Symfony\Component\HttpFoundation\File\Exception\FileException;
 
 class TraceTypeImage extends AbstractTrace implements TraceInterface
 {
@@ -55,17 +56,23 @@ class TraceTypeImage extends AbstractTrace implements TraceInterface
         }
 
         if ($imageFiles) {
+            $filesDirectory = (string) $this->params->get('files_directory');
             foreach ($imageFiles as $imageFile) {
                 // Vérifier si la taille de l'image est inférieure ou égale à 2 Mo
                 if ($imageFile->getSize() > $max_size) {
                     $error = 'Le fichier doit faire 2mo maximum';
                     return array('success' => false, 'error' => $error);
                 }
-                $imageFileName = uniqid() . '.' . $imageFile->guessExtension();
-                //Vérifier si le fichier est au bon format
-                if (in_array($imageFile->guessExtension(), ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp'])) {
-                    $imageFile->move($_ENV['PATH_FILES'], $imageFileName);
-                    $contenu[] = $_ENV['SRC_FILES'] . '/' . $imageFileName;
+                $extension = $imageFile->guessExtension();
+                // Vérifier si le fichier est au bon format
+                if (null !== $extension && in_array($extension, ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp'], true)) {
+                    $imageFileName = bin2hex(random_bytes(16)) . '.' . $extension;
+                    try {
+                        $imageFile->move($filesDirectory, $imageFileName);
+                    } catch (FileException) {
+                        return array('success' => false, 'error' => 'Impossible d\'enregistrer le fichier image');
+                    }
+                    $contenu[] = '/upload/files/' . $imageFileName;
                 } else {
                     $error = 'Le fichier n\'est pas au bon format - formats acceptés : jpg, jpeg, png, gif, svg, webp';
                     return array('success' => false, 'error' => $error);

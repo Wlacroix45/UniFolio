@@ -30,8 +30,11 @@ use App\Repository\ValidationRepository;
 use App\Security\Voter\DepartementVoter;
 use Dompdf\Dompdf;
 use Knp\Snappy\Pdf;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\EventDispatcher\EventDispatcherInterface;
 use Symfony\Component\Form\FormFactoryInterface;
+use Symfony\Component\HttpFoundation\File\Exception\FileException;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -40,10 +43,14 @@ use Symfony\Contracts\Service\Attribute\Required;
 
 class PortfolioController extends BaseController
 {
+    private const ALLOWED_BANNIERE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp'];
+    private const DEFAULT_BANNIERE = '/files_directory/banniere.jpg';
+
     public function __construct(
         #[Required] public Security $security,
         DataUserSession $dataUserSession,
         private FormFactoryInterface $formFactory,
+        #[Autowire('%files_directory%')] private readonly string $filesDirectory,
     ) {
     }
 
@@ -309,20 +316,33 @@ class PortfolioController extends BaseController
             ) {
                 $portfolio->setEtudiant($user);
 
-                $imageFile = $form['banniere']->getData();
-                if ($imageFile) {
-                    $imageFileName = uniqid() . '.' . $imageFile->guessExtension();
-                    //Vérifier si le fichier est au bon format
-                    if (in_array($imageFile->guessExtension(), ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp'])) {
-                        //Déplacer le fichier dans le dossier déclaré sous le nom$this->>$this->getParameter('PATH_FILES' . dans services.yaml
-                        $imageFile->move($_ENV['PATH_FILES'] . '', $imageFileName);
-//                //Sauvegarder le contenu dans la base de données
-                        $portfolio->setBanniere($_ENV['SRC_FILES'] . '/' . $imageFileName);
-                    } elseif (!in_array($imageFile->guessExtension(), ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp'])) {
+                /** @var ?UploadedFile $imageFile */
+                $imageFile = $form->get('banniere')->getData();
+                if (null !== $imageFile) {
+                    $extension = $imageFile->guessExtension();
+                    if (null === $extension || !in_array($extension, self::ALLOWED_BANNIERE_EXTENSIONS, true)) {
                         $this->addFlash('danger', 'L\'image doit être au format jpg, jpeg, png, gif, svg ou webp');
+
+                        return $this->render('portfolio/formPortfolio.html.twig', [
+                            'form' => $form->createView(),
+                            'portfolio' => $portfolio,
+                            'data_user' => $data_user,
+                        ]);
                     }
-                } else {
-                    $portfolio->setBanniere($_ENV['SRC_FILES'] . '/banniere.jpg');
+
+                    $imageFileName = bin2hex(random_bytes(16)) . '.' . $extension;
+                    try {
+                        $imageFile->move($this->filesDirectory, $imageFileName);
+                        $portfolio->setBanniere('/upload/files/' . $imageFileName);
+                    } catch (FileException) {
+                        $this->addFlash('danger', 'Impossible d\'enregistrer la bannière.');
+
+                        return $this->render('portfolio/formPortfolio.html.twig', [
+                            'form' => $form->createView(),
+                            'portfolio' => $portfolio,
+                            'data_user' => $data_user,
+                        ]);
+                    }
                 }
 
                 if ($form->get('optSearch')->getData() === true) {
@@ -366,16 +386,24 @@ class PortfolioController extends BaseController
         int $id
     ): Response {
         $portfolio = $portfolioRepository->findOneBy(['id' => $id]);
+        if (null === $portfolio) {
+            throw $this->createNotFoundException('Portfolio introuvable.');
+        }
         $user = $this->security->getUser()->getEtudiant();
 
         if ($this->isGranted('ROLE_ETUDIANT') && $portfolio->getEtudiant() == $user) {
-            $portfolioRepository->remove($portfolio, true);
             $document = $portfolio->getBanniere();
-            if ($document !== $_ENV['SRC_FILES'] . '/banniere.jpg') {
-                $document = substr($document, strrpos($document, '/') + 1);
-                $document = $_ENV['PATH_FILES'] . '/' . $document;
-
-                unlink($document);
+            $portfolioRepository->remove($portfolio, true);
+            if (
+                null !== $document
+                && '' !== $document
+                && self::DEFAULT_BANNIERE !== $document
+                && 'banniere.jpg' !== basename($document)
+            ) {
+                $filePath = $this->filesDirectory . '/' . basename($document);
+                if (is_file($filePath)) {
+                    unlink($filePath);
+                }
             }
             $this->addFlash('success', 'Le Portfolio a été supprimé avec succès');
             return $this->redirectToRoute('app_portfolio');
@@ -416,6 +444,9 @@ class PortfolioController extends BaseController
         OrdreTraceRepository $ordreTraceRepository
     ): Response {
         $portfolio = $portfolioRepository->findOneBy(['id' => $id]);
+        if (null === $portfolio) {
+            throw $this->createNotFoundException('Portfolio introuvable.');
+        }
         $user = $this->security->getUser()->getEtudiant();
 
         if (!$this->isGranted('ROLE_ETUDIANT') || $portfolio->getEtudiant() != $user) {
@@ -439,21 +470,23 @@ class PortfolioController extends BaseController
                     }
                 }
                 // Convertir les images en base64
-                if (str_contains($trace->getTypeTrace(), 'TraceTypeImage')) {
+                if (null !== $trace->getTypeTrace() && str_contains($trace->getTypeTrace(), 'TraceTypeImage')) {
                     $imagesBase64 = [];
-                    foreach ($trace->getContenu() as $imagePath) {
+                    foreach ($trace->getContenu() ?? [] as $imagePath) {
                         // Construire le chemin absolu vers le fichier
-                        $absolutePath = $_ENV['PATH_FILES'] . '/' . basename($imagePath);
+                        $absolutePath = $this->filesDirectory . '/' . basename((string) $imagePath);
 
-                        if (file_exists($absolutePath)) {
+                        if (is_file($absolutePath)) {
                             $imageData = file_get_contents($absolutePath);
                             $mimeType = mime_content_type($absolutePath);
-                            $base64 = 'data:' . $mimeType . ';base64,' . base64_encode($imageData);
-                            $imagesBase64[] = $base64;
-                        } else {
-                            // Garder le chemin original si le fichier n'est pas trouvé
-                            $imagesBase64[] = $imagePath;
+                            if (false !== $imageData && false !== $mimeType) {
+                                $imagesBase64[] = 'data:' . $mimeType . ';base64,' . base64_encode($imageData);
+                                continue;
+                            }
                         }
+
+                        // Garder le chemin original si le fichier n'est pas trouvé ou illisible
+                        $imagesBase64[] = $imagePath;
                     }
                     $trace->contenuBase64 = $imagesBase64;
                 }
