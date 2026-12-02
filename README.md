@@ -49,6 +49,7 @@ Une fois les conteneurs lancés, ouvrez votre navigateur à l'adresse :
   ```
 
 - **Arrêter les conteneurs et réinitialiser les volumes de données :**
+
   ```bash
   docker compose down -v
   ```
@@ -126,6 +127,14 @@ L'application sera accessible à l'adresse : `http://localhost:8000`
 - Création et gestion de portfolios étudiants
 - Personnalisation des compétences et projets
 - Interface d'administration
+
+## premier administrateur
+
+```bash
+php bin/console app:create-admin admin --email=admin@exemple.fr
+```
+
+le mot de passe est demandé de façon masquée (12 caractères minimum). le compte a ROLE_ADMIN, sans enseignant ni étudiant associé. avec docker : `docker compose exec app php bin/console app:create-admin admin`. en mode non interactif (`-n`), le mot de passe est lu dans la variable `ADMIN_PASSWORD`.
 
 ## import des utilisateurs
 
