@@ -1,10 +1,5 @@
 <?php
 
-/*
- * Copyright (c) 2023. | Cyndel Herolt | IUT de Troyes  - All Rights Reserved
- * @author cyndelherolt
- * @project UniFolio
- */
 namespace App\Controller;
 
 use App\Components\Trace\TraceRegistry;
@@ -501,7 +496,7 @@ class PortfolioProcessController extends BaseController
                     if ($parcours === null) {
                         $referentiel = $dept->getApcReferentiels();
 
-                        $competences = $competenceRepository->findBy(['referentiel' => $referentiel->first()]);
+                        $competences = $competenceRepository->findBy(['referentiel' => $referentiel->first(), 'orebutSupprimeLe' => null]);
 
                         foreach ($competences as $competence) {
                             $niveaux[] = $apcNiveauRepository->findByAnnee($competence, $annee->getOrdre());
@@ -518,11 +513,13 @@ class PortfolioProcessController extends BaseController
                         }
                     }
 
-                    $form = $this->createForm($traceType::FORM, $trace, ['user' => $user, 'competences' => $competencesNiveau]);
+                    $form = $this->createForm($traceType::FORM, $trace, ['user' => $user, 'competences' => $competencesNiveau ?? []]);
 
                     $existingCompetences = [];
                     foreach ($trace->getValidations() as $validation) {
-                        $existingCompetences[] = $validation->getApcNiveau()->getLibelle();
+                        if (!$validation->getApcNiveau()->isSupprimeOrebut()) {
+                            $existingCompetences[] = $validation->getApcNiveau()->getLibelle();
+                        }
                     }
 
                     // Pré remplissage du formulaire
@@ -585,7 +582,7 @@ class PortfolioProcessController extends BaseController
                     if ($parcours === null) {
                         $referentiel = $dept->getApcReferentiels();
 
-                        $competences = $competenceRepository->findBy(['referentiel' => $referentiel->first()]);
+                        $competences = $competenceRepository->findBy(['referentiel' => $referentiel->first(), 'orebutSupprimeLe' => null]);
 
                         foreach ($competences as $competence) {
                             $niveaux[] = $apcNiveauRepository->findByAnnee($competence, $annee->getOrdre());
@@ -603,19 +600,21 @@ class PortfolioProcessController extends BaseController
                     }
 
 
-                    $form = $this->createForm($traceType::FORM, $trace, ['user' => $user, 'competences' => $competencesNiveau]);
+                    $form = $this->createForm($traceType::FORM, $trace, ['user' => $user, 'competences' => $competencesNiveau ?? []]);
                     $form->handleRequest($request);
                     if (
                         $form->isSubmitted() && $form->isValid()
                     ) {
                         $existingCompetences = [];
                         foreach ($trace->getValidations() as $validation) {
-                            $existingCompetences[] = $validation->getApcNiveau()->getLibelle();
+                            if (!$validation->getApcNiveau()->isSupprimeOrebut()) {
+                                $existingCompetences[] = $validation->getApcNiveau()->getLibelle();
+                            }
                         }
 
                         $competencesForm = $form->get('competences')->getData();
 
-                        $competences = $apcNiveauRepository->findBy(['libelle' => $competencesForm]);
+                        $competences = $apcNiveauRepository->findBy(['libelle' => $competencesForm, 'orebutSupprimeLe' => null]);
 
                         $validations = $trace->getValidations();
 
@@ -630,7 +629,10 @@ class PortfolioProcessController extends BaseController
 
                             // supprimer les validations des compétences non sélectionnées
                             foreach ($validations as $validation) {
-                                if (!in_array($validation->getApcNiveau()->getLibelle(), $competencesForm)) {
+                                if (
+                                    !$validation->getApcNiveau()->isSupprimeOrebut()
+                                    && !in_array($validation->getApcNiveau()->getLibelle(), $competencesForm)
+                                ) {
                                     $validation->getApcNiveau()->removeValidation($validation);
                                     $trace->removeValidation($validation);
                                     $validationRepository->remove($validation);

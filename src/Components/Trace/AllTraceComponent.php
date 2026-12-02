@@ -1,10 +1,5 @@
 <?php
 
-/*
- * Copyright (c) 2023. | Cyndel Herolt | IUT de Troyes  - All Rights Reserved
- * @author cyndelherolt
- * @project UniFolio
- */
 
 namespace App\Components\Trace;
 
@@ -76,7 +71,7 @@ class AllTraceComponent extends BaseController
         if ($parcours === null) {
             $referentiel = $dept->getApcReferentiels();
 
-            $competences = $this->competenceRepository->findBy(['referentiel' => $referentiel->first()]);
+            $competences = $this->competenceRepository->findBy(['referentiel' => $referentiel->first(), 'orebutSupprimeLe' => null]);
 
             foreach ($competences as $competence) {
                 $niveaux[] = $this->apcNiveauRepository->findByAnnee($competence, $annee->getOrdre());
@@ -87,7 +82,7 @@ class AllTraceComponent extends BaseController
                 }
             }
             $competencesNiveauUnique = [];
-            foreach ($competencesNiveaux as $niveau) {
+            foreach ($competencesNiveaux ?? [] as $niveau) {
                 $competencesNiveauUnique[$niveau->getId()] = $niveau;
             }
             $competencesNiveau = $competencesNiveauUnique;

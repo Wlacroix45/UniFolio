@@ -1,10 +1,5 @@
 <?php
 
-/*
- * Copyright (c) 2023. | Cyndel Herolt | IUT de Troyes  - All Rights Reserved
- * @author cyndelherolt
- * @project UniFolio
- */
 
 namespace App\Controller;
 
@@ -69,7 +64,7 @@ class TraceController extends BaseController
             if ($parcours === null) {
                 $referentiel = $dept->getApcReferentiels();
 
-                $competences = $this->competenceRepository->findBy(['referentiel' => $referentiel->first()]);
+                $competences = $this->competenceRepository->findBy(['referentiel' => $referentiel->first(), 'orebutSupprimeLe' => null]);
 
                 foreach ($competences as $competence) {
                     $niveaux[] = $this->apcNiveauRepository->findByAnnee($competence, $annee->getOrdre());
@@ -91,7 +86,7 @@ class TraceController extends BaseController
 
             return $this->render('trace/index.html.twig', [
                 'typesTraces' => $traceRegistry->getTypeTraces(),
-                'competences' => $competencesNiveau,
+                'competences' => $competencesNiveau ?? [],
                 'competence' => $competence,
                 'data_user' => $this->dataUserSession,
             ]);
@@ -131,7 +126,7 @@ class TraceController extends BaseController
             if ($parcours === null) {
                 $referentiel = $dept->getApcReferentiels();
 
-                $competences = $this->competenceRepository->findBy(['referentiel' => $referentiel->first()]);
+                $competences = $this->competenceRepository->findBy(['referentiel' => $referentiel->first(), 'orebutSupprimeLe' => null]);
 
                 foreach ($competences as $competence) {
                     $niveaux[] = $this->apcNiveauRepository->findByAnnee($competence, $annee->getOrdre());
@@ -149,14 +144,14 @@ class TraceController extends BaseController
             }
 
             $trace = new Trace();
-            $form = $this->createForm($traceType::FORM, $trace, ['user' => $user, 'competences' => $competencesNiveau]);
+            $form = $this->createForm($traceType::FORM, $trace, ['user' => $user, 'competences' => $competencesNiveau ?? []]);
             $trace->setTypetrace($id);
             $traces = $traceRepository->findBy(['bibliotheque' => $this->bibliothequeRepository->findOneBy(['etudiant' => $user])]);
 
             $form->handleRequest($request);
             if ($form->isSubmitted() && $form->isValid()) {
                 $competencesForm = $form->get('competences')->getData();
-                $niveaux = $this->apcNiveauRepository->findBy(['libelle' => $competencesForm]);
+                $niveaux = $this->apcNiveauRepository->findBy(['libelle' => $competencesForm, 'orebutSupprimeLe' => null]);
 
                 foreach ($niveaux as $niveau) {
                     $validation = new Validation();
@@ -186,7 +181,7 @@ class TraceController extends BaseController
             return $this->render('trace/formTrace.html.twig', [
                 'form' => $form->createView(),
                 'trace' => $traceRegistry->getTypeTrace($id),
-                'competences' => $competencesNiveau,
+                'competences' => $competencesNiveau ?? [],
                 'data_user' => $data_user,
             ]);
         } else {
@@ -231,7 +226,7 @@ class TraceController extends BaseController
             if ($parcours === null) {
                 $referentiel = $dept->getApcReferentiels();
 
-                $competences = $this->competenceRepository->findBy(['referentiel' => $referentiel->first()]);
+                $competences = $this->competenceRepository->findBy(['referentiel' => $referentiel->first(), 'orebutSupprimeLe' => null]);
 
                 foreach ($competences as $competence) {
                     $niveaux[] = $this->apcNiveauRepository->findByAnnee($competence, $annee->getOrdre());
@@ -256,11 +251,13 @@ class TraceController extends BaseController
             $traceType = $traceRegistry->getTypeTrace($trace->getTypetrace());
             $traces = $traceRepository->findBy(['bibliotheque' => $this->bibliothequeRepository->findOneBy(['etudiant' => $user])]);
 
-            $form = $this->createForm($traceType::FORM, $trace, ['user' => $user, 'competences' => $competencesNiveau]);
+            $form = $this->createForm($traceType::FORM, $trace, ['user' => $user, 'competences' => $competencesNiveau ?? []]);
 
             $existingCompetences = [];
             foreach ($trace->getValidations() as $validation) {
-                $existingCompetences[] = $validation->getApcNiveau()->getLibelle();
+                if (!$validation->getApcNiveau()->isSupprimeOrebut()) {
+                    $existingCompetences[] = $validation->getApcNiveau()->getLibelle();
+                }
             }
 
             // Pré remplissage du formulaire
@@ -275,7 +272,7 @@ class TraceController extends BaseController
             $form->handleRequest($request);
             if ($form->isSubmitted() && $form->isValid()) {
                 $competencesForm = $form->get('competences')->getData();
-                $competences = $apcNiveauRepository->findBy(['libelle' => $competencesForm]);
+                $competences = $apcNiveauRepository->findBy(['libelle' => $competencesForm, 'orebutSupprimeLe' => null]);
                 $validations = $trace->getValidations();
 
                 foreach ($competences as $competence) {
@@ -289,7 +286,10 @@ class TraceController extends BaseController
 
                     // supprimer les validations des compétences non sélectionnées
                     foreach ($validations as $validation) {
-                        if (!in_array($validation->getApcNiveau()->getLibelle(), $competencesForm)) {
+                        if (
+                            !$validation->getApcNiveau()->isSupprimeOrebut()
+                            && !in_array($validation->getApcNiveau()->getLibelle(), $competencesForm)
+                        ) {
                             $validation->getApcNiveau()->removeValidation($validation);
                             $trace->removeValidation($validation);
                             $validationRepository->remove($validation);

@@ -1,10 +1,5 @@
 <?php
 
-/*
- * Copyright (c) 2023. | Cyndel Herolt | IUT de Troyes  - All Rights Reserved
- * @author cyndelherolt
- * @project UniFolio
- */
 
 namespace App\Twig\Components;
 
@@ -227,7 +222,7 @@ class AllEtudiantComponent extends BaseController
         $activeDepartement = $this->dataUserSession->getDepartement();
         $referentiel = $activeDepartement?->getApcReferentiels()->first() ?: null;
         $competences = $referentiel !== null
-            ? $this->competenceRepository->findBy(['referentiel' => $referentiel])
+            ? $this->competenceRepository->findBy(['referentiel' => $referentiel, 'orebutSupprimeLe' => null])
             : [];
 
         //si un semestre est sélectionné
@@ -324,7 +319,7 @@ class AllEtudiantComponent extends BaseController
         $dept = $this->dataUserSession->getDepartement();
         $referentiel = $dept?->getApcReferentiels()->first() ?: null;
         $competences = $referentiel !== null
-            ? $this->competenceRepository->findBy(['referentiel' => $referentiel])
+            ? $this->competenceRepository->findBy(['referentiel' => $referentiel, 'orebutSupprimeLe' => null])
             : [];
 
 

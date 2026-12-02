@@ -1,10 +1,5 @@
 <?php
 
-/*
- * Copyright (c) 2023. | Cyndel Herolt | IUT de Troyes  - All Rights Reserved
- * @author cyndelherolt
- * @project UniFolio
- */
 
 namespace App\Twig\Components;
 
@@ -159,7 +154,7 @@ class AllPortfolioEvalComponent extends BaseController
         if ($this->defaultDepartement !== null) {
             $referentiel = $this->defaultDepartement->getApcReferentiels()->first();
             if ($referentiel !== false && $referentiel !== null) {
-                $this->defaultCompetences = $this->competenceRepository->findBy(['referentiel' => $referentiel]);
+                $this->defaultCompetences = $this->competenceRepository->findBy(['referentiel' => $referentiel, 'orebutSupprimeLe' => null]);
             }
         }
 
