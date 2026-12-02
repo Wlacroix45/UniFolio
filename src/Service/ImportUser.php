@@ -9,6 +9,7 @@ use App\Entity\Users;
 use App\Enum\DepartementRoleEnum;
 use App\Exception\ImportErrorType;
 use App\Exception\ImportException;
+use App\Repository\DepartementRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 use Symfony\Component\String\Slugger\AsciiSlugger;
@@ -242,20 +243,9 @@ class ImportUser
             return $defaultDepartement;
         }
 
+        /** @var DepartementRepository $repository */
         $repository = $this->entityManager->getRepository(Departement::class);
-        $departement = ctype_digit($deptValue)
-            ? $repository->find((int) $deptValue)
-            : $repository->findOneBy(['libelle' => $deptValue]);
-
-        if (null === $departement && !ctype_digit($deptValue)) {
-            $needle = mb_strtolower($deptValue);
-            foreach ($repository->findAll() as $candidate) {
-                if (mb_strtolower((string) $candidate->getLibelle()) === $needle) {
-                    $departement = $candidate;
-                    break;
-                }
-            }
-        }
+        $departement = $repository->findOneByIdentifiant($deptValue);
 
         if (null === $departement) {
             throw new ImportException(

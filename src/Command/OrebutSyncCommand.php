@@ -75,29 +75,16 @@ class OrebutSyncCommand extends Command
 
     private function resoudreSigle(string $valeur): string
     {
-        if (ctype_digit($valeur)) {
-            $departement = $this->departementRepository->find((int) $valeur);
-            if (null === $departement) {
-                throw new ImportException(ImportErrorType::DonneesInvalides, sprintf('Département introuvable : %s', $valeur));
-            }
-
-            return $this->sigle($departement);
-        }
-
-        $departement = $this->departementRepository->findOneBy(['sigle' => $valeur]);
+        $departement = $this->departementRepository->findOneByIdentifiant($valeur);
         if (null !== $departement) {
             return $this->sigle($departement);
         }
-
-        $departements = $this->departementRepository->findBy(['libelle' => $valeur]);
-        if (count($departements) > 1) {
-            throw new ImportException(
-                ImportErrorType::DonneesInvalides,
-                sprintf('Plusieurs départements correspondent à « %s », utilisez l\'ID.', $valeur)
-            );
+        if (ctype_digit($valeur)) {
+            throw new ImportException(ImportErrorType::DonneesInvalides, sprintf('Département introuvable : %s', $valeur));
         }
 
-        return [] === $departements ? $valeur : $this->sigle($departements[0]);
+        // Inconnu : traité comme un sigle OréBUT, le département sera créé.
+        return $valeur;
     }
 
     private function sigle(Departement $departement): string

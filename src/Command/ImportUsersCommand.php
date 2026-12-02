@@ -38,7 +38,7 @@ class ImportUsersCommand extends Command
         $this
             ->addOption('path', 'p', InputOption::VALUE_REQUIRED, "Chemin d'un fichier CSV ou d'un répertoire de CSV (défaut : import_csv/ à la racine du projet)")
             ->addOption('export', null, InputOption::VALUE_REQUIRED, 'Fichier CSV où écrire les identifiants créés')
-            ->addOption('departement', 'd', InputOption::VALUE_REQUIRED, 'Département par défaut (ID ou libellé) pour les enseignants importés');
+            ->addOption('departement', 'd', InputOption::VALUE_REQUIRED, 'Département par défaut (sigle, libellé ou ID) pour les enseignants importés');
     }
 
     protected function execute(InputInterface $input, OutputInterface $output): int
@@ -49,7 +49,13 @@ class ImportUsersCommand extends Command
         $defaultDepartement = null;
         $departementOption = $input->getOption('departement');
         if (null !== $departementOption && '' !== trim((string) $departementOption)) {
-            $defaultDepartement = $this->resoudreDepartement(trim((string) $departementOption));
+            try {
+                $defaultDepartement = $this->resoudreDepartement(trim((string) $departementOption));
+            } catch (ImportException $e) {
+                $this->afficherErreur($io, $e);
+
+                return Command::FAILURE;
+            }
             if (null === $defaultDepartement) {
                 $io->error(sprintf('Département introuvable : %s', $departementOption));
 
@@ -107,26 +113,6 @@ class ImportUsersCommand extends Command
 
     private function resoudreDepartement(string $value): ?Departement
     {
-        if (null === $this->departementRepository) {
-            return null;
-        }
-
-        if (ctype_digit($value)) {
-            return $this->departementRepository->find((int) $value);
-        }
-
-        $departement = $this->departementRepository->findOneBy(['libelle' => $value]);
-        if (null !== $departement) {
-            return $departement;
-        }
-
-        $needle = mb_strtolower($value);
-        foreach ($this->departementRepository->findAll() as $candidate) {
-            if (mb_strtolower((string) $candidate->getLibelle()) === $needle) {
-                return $candidate;
-            }
-        }
-
-        return null;
+        return $this->departementRepository?->findOneByIdentifiant($value);
     }
 }

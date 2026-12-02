@@ -45,8 +45,8 @@ class LoginAfterImportTest extends TestCase
         $departement->setLibelle('MMI');
 
         $userRepo = $this->createStub(EntityRepository::class);
-        $deptEntityRepo = $this->createStub(EntityRepository::class);
-        $deptEntityRepo->method('findOneBy')->with(['libelle' => 'MMI'])->willReturn($departement);
+        $deptEntityRepo = $this->createStub(DepartementRepository::class);
+        $deptEntityRepo->method('findOneByIdentifiant')->with('MMI')->willReturn($departement);
 
         $connection = $this->createStub(Connection::class);
         $connection->method('isTransactionActive')->willReturn(true);
