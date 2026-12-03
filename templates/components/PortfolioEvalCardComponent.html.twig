@@ -115,11 +115,12 @@
                     </ul>
 
 
-                    <div class="btn_grp">
-                        <a href="{{ path('app_portfolio_index', {'id': this.portfolio.id}) }}">
-                            <button type="button" class="btn btn-primary">
-                                Accéder au portfolio
-                            </button>
+                    <div class="btn_grp d-flex flex-wrap gap-2">
+                        <a href="{{ path('app_portfolio_index', {'id': this.portfolio.id}) }}" class="btn btn-primary">
+                            Accéder au portfolio
+                        </a>
+                        <a href="{{ path('app_evaluation_portfolio_index', {'id': this.portfolio.id}) }}" class="btn btn-secondary">
+                            <i class="fa-solid fa-table-list me-1" aria-hidden="true"></i> Évaluer (grilles)
                         </a>
                     </div>
                 </div>

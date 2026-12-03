@@ -1,0 +1,112 @@
+{% extends 'base.html.twig' %}
+
+{% set portfolioTitre = portfolio.intitule is defined and portfolio.intitule ? portfolio.intitule : 'Portfolio #' ~ portfolio.id %}
+
+{% block title %}UniFolio - Évaluations de {{ portfolioTitre }}{% endblock %}
+
+{% block body %}
+    <div class="content-container">
+        <nav style="--bs-breadcrumb-divider: '>';" aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item active" aria-current="page">Évaluations du portfolio</li>
+            </ol>
+        </nav>
+
+        <section>
+            <h1 class="mb-1">{{ portfolioTitre }}</h1>
+            {% if portfolio.etudiant %}
+                <em class="text-muted">Étudiant : <strong>{{ portfolio.etudiant.prenom }} {{ portfolio.etudiant.nom }}</strong></em>
+            {% endif %}
+
+            {% if peutEvaluer %}
+                <div class="card my-4">
+                    <div class="card-header">
+                        <h5 class="mb-0">Démarrer une nouvelle évaluation</h5>
+                    </div>
+                    <div class="card-body">
+                        {% if grillesDisponibles is empty %}
+                            <div class="alert alert-info mb-0">
+                                Aucune grille d'évaluation n'est disponible pour ce département.
+                                <a href="{{ path('app_grille_evaluation_index') }}">Accéder à la bibliothèque de grilles</a>.
+                            </div>
+                        {% else %}
+                            <form method="post" action="{{ path('app_evaluation_new', {id: portfolio.id}) }}" class="row g-3 align-items-end">
+                                <input type="hidden" name="_token" value="{{ csrf_token('new_evaluation_' ~ portfolio.id) }}">
+                                <div class="col-md-8">
+                                    <label for="grille_id" class="form-label fw-semibold">Choisir une grille d'évaluation</label>
+                                    <select id="grille_id" name="grille_id" class="form-select" required>
+                                        <option value="">-- Sélectionner une grille --</option>
+                                        {% for grille in grillesDisponibles %}
+                                            <option value="{{ grille.id }}">
+                                                {{ grille.titre }} ({{ grille.publique ? 'Publique' : grille.departement.libelle }})
+                                            </option>
+                                        {% endfor %}
+                                    </select>
+                                </div>
+                                <div class="col-md-4">
+                                    <button type="submit" class="btn btn-primary w-100">
+                                        <i class="fa-solid fa-pen-to-square me-1" aria-hidden="true"></i> Évaluer avec cette grille
+                                    </button>
+                                </div>
+                            </form>
+                        {% endif %}
+                    </div>
+                </div>
+            {% endif %}
+
+            <h3 class="mt-4 mb-3">Historique des évaluations</h3>
+
+            {% if evaluations is empty %}
+                <div class="alert alert-info">
+                    Ce portfolio n'a pas encore été évalué avec une grille.
+                </div>
+            {% else %}
+                <div class="row g-4">
+                    {% for evaluation in evaluations %}
+                        {% set titreGrille = evaluation.snapshotGrille.grille.titre ?? evaluation.grilleEvaluation.titre ?? 'Grille supprimée' %}
+                        <div class="col-lg-6 col-12">
+                            <div class="card h-100">
+                                <div class="card-header d-flex justify-content-between align-items-start gap-2">
+                                    <h5 class="mb-0">{{ titreGrille }}</h5>
+                                    {% if evaluation.validee %}
+                                        <span class="badge bg-success">Validée</span>
+                                    {% else %}
+                                        <span class="badge bg-warning text-dark">En cours</span>
+                                    {% endif %}
+                                </div>
+                                <div class="card-body">
+                                    <ul class="card-infos-min">
+                                        {% if evaluation.enseignant %}
+                                            <li><span>Évaluateur :</span> {{ evaluation.enseignant.prenom }} {{ evaluation.enseignant.nom }}</li>
+                                        {% endif %}
+                                        {% if evaluation.validee and evaluation.dateValidation %}
+                                            <li><span>Validée le :</span> {{ evaluation.dateValidation|date('d/m/Y H:i') }}</li>
+                                        {% else %}
+                                            <li><span>Modifiée le :</span> {{ evaluation.dateModification|date('d/m/Y H:i') }}</li>
+                                        {% endif %}
+                                    </ul>
+                                </div>
+                                <div class="card-footer gap-2">
+                                    <a href="{{ path('app_evaluation_show', {id: evaluation.id}) }}" class="btn btn-sm btn-secondary">
+                                        Consulter
+                                    </a>
+                                    {% if not evaluation.validee and peutEvaluer %}
+                                        <a href="{{ path('app_evaluation_edit', {id: evaluation.id}) }}" class="btn btn-sm btn-primary">
+                                            Continuer
+                                        </a>
+                                    {% endif %}
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            {% endif %}
+
+            <div class="mt-4">
+                <a href="{{ path('app_dashboard') }}" class="btn btn-secondary">
+                    <i class="fa-solid fa-arrow-left me-1" aria-hidden="true"></i> Retour au dashboard
+                </a>
+            </div>
+        </section>
+    </div>
+{% endblock %}

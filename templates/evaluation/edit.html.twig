@@ -1,0 +1,126 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}UniFolio - Remplir l'évaluation{% endblock %}
+
+{% block body %}
+    <div class="content-container">
+        <nav style="--bs-breadcrumb-divider: '>';" aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                {% if evaluation.portfolio %}
+                    <li class="breadcrumb-item">
+                        <a href="{{ path('app_evaluation_portfolio_index', {id: evaluation.portfolio.id}) }}">Évaluations du portfolio</a>
+                    </li>
+                {% endif %}
+                <li class="breadcrumb-item active" aria-current="page">{{ grille.titre }}</li>
+            </ol>
+        </nav>
+
+        <section class="trace_form">
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-2 mb-3">
+                <div>
+                    <h1 class="mb-1">{{ grille.titre }}</h1>
+                    <em class="text-muted">
+                        {% if evaluation.etudiant %}
+                            Étudiant : <strong>{{ evaluation.etudiant.prenom }} {{ evaluation.etudiant.nom }}</strong> ·
+                        {% endif %}
+                        Statut : <span class="badge bg-warning text-dark">En cours (brouillon)</span>
+                    </em>
+                </div>
+            </div>
+
+            <form method="post" action="{{ path('app_evaluation_edit', {id: evaluation.id}) }}">
+                <input type="hidden" name="_token" value="{{ csrf_token('edit_evaluation_' ~ evaluation.id) }}">
+
+                <div class="card">
+                    <h4 class="mb-3">Grille d'évaluation</h4>
+                    <hr class="mt-0 mb-4">
+
+                    <div class="table-responsive">
+                        <table class="table table-bordered align-middle mb-0">
+                            <thead class="table-light">
+                                <tr>
+                                    <th style="width: 28%;">Critère</th>
+                                    {% for niveau in grille.niveaux %}
+                                        <th class="text-center">
+                                            {{ niveau.libelle }}
+                                            {% if niveau.valeur is not null %}
+                                                <div class="small text-muted fw-normal">({{ niveau.valeur }} pts)</div>
+                                            {% endif %}
+                                        </th>
+                                    {% endfor %}
+                                    <th style="width: 25%;">Remarque (facultative)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                {% for critere in grille.criteres %}
+                                    {% set reponse = reponses[critere.id] ?? reponses[critere.id ~ ''] ?? null %}
+                                    {% set niveauChoisiId = reponse is iterable and reponse.niveauId is defined ? reponse.niveauId : null %}
+                                    <tr>
+                                        <td>
+                                            <strong>{{ critere.libelle }}</strong>
+                                            {% if critere.description %}
+                                                <div class="small text-muted">{{ critere.description }}</div>
+                                            {% endif %}
+                                        </td>
+                                        {% for niveau in grille.niveaux %}
+                                            <td class="text-center">
+                                                <input class="form-check-input"
+                                                       type="radio"
+                                                       name="reponses[{{ critere.id }}][niveauId]"
+                                                       value="{{ niveau.id }}"
+                                                       aria-label="{{ critere.libelle }} - {{ niveau.libelle }}"
+                                                       {{ niveauChoisiId == niveau.id ? 'checked' : '' }}>
+                                            </td>
+                                        {% endfor %}
+                                        <td>
+                                            <textarea name="reponses[{{ critere.id }}][commentaire]"
+                                                      class="form-control form-control-sm"
+                                                      rows="2"
+                                                      placeholder="Remarque sur ce critère...">{{ reponse is iterable and reponse.commentaire is defined ? reponse.commentaire : '' }}</textarea>
+                                        </td>
+                                    </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h4 class="mb-3">Commentaire général</h4>
+                    <hr class="mt-0 mb-4">
+                    <textarea name="commentaire_general"
+                              class="form-control"
+                              rows="4"
+                              placeholder="Synthèse globale pour l'étudiant...">{{ evaluation.commentaireGeneral }}</textarea>
+                </div>
+
+                <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mt-4">
+                    <div>
+                        <button type="submit" form="delete-evaluation-form" class="btn btn-delete">
+                            Supprimer le brouillon
+                        </button>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2">
+                        <button type="submit" name="action" value="sauvegarder" class="btn btn-secondary">
+                            Enregistrer le brouillon
+                        </button>
+                        <button type="submit"
+                                name="action"
+                                value="valider"
+                                class="btn btn-primary"
+                                onclick="return confirm('Valider définitivement cette évaluation ? Elle sera figée en lecture seule et visible par l\'étudiant.');">
+                            <i class="fa-solid fa-lock me-1" aria-hidden="true"></i> Valider définitivement
+                        </button>
+                    </div>
+                </div>
+            </form>
+
+            <form id="delete-evaluation-form"
+                  method="post"
+                  action="{{ path('app_evaluation_delete', {id: evaluation.id}) }}"
+                  onsubmit="return confirm('Supprimer définitivement ce brouillon d\'évaluation ?');">
+                <input type="hidden" name="_token" value="{{ csrf_token('delete_evaluation_' ~ evaluation.id) }}">
+            </form>
+        </section>
+    </div>
+{% endblock %}
