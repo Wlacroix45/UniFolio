@@ -1,0 +1,105 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}UniFolio - {{ grille.titre }}{% endblock %}
+
+{% block body %}
+    <div class="content-container">
+        <nav style="--bs-breadcrumb-divider: '>';" aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ path('app_grille_evaluation_index') }}">Grilles d'évaluation</a></li>
+                <li class="breadcrumb-item active" aria-current="page">{{ grille.titre }}</li>
+            </ol>
+        </nav>
+
+        <section>
+            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
+                <div>
+                    <h1>{{ grille.titre }}</h1>
+                    <div class="d-flex align-items-center gap-2 mt-1">
+                        {% if grille.publique %}
+                            <span class="badge bg-success">Publique (tout l'IUT)</span>
+                        {% else %}
+                            <span class="badge bg-secondary">Privée ({{ grille.departement.libelle }})</span>
+                        {% endif %}
+                        <em class="text-muted">Modifiée le {{ grille.dateModification|date('d/m/Y H:i') }}</em>
+                    </div>
+                </div>
+
+                <div class="d-flex flex-wrap gap-2">
+                    {% if peutDupliquer %}
+                        <form method="post" action="{{ path('app_grille_evaluation_dupliquer', {id: grille.id}) }}">
+                            <input type="hidden" name="_token" value="{{ csrf_token('dupliquer_grille_' ~ grille.id) }}">
+                            <button type="submit" class="btn btn-secondary">Dupliquer dans mon département</button>
+                        </form>
+                    {% endif %}
+
+                    {% if peutEditer %}
+                        <a href="{{ path('app_grille_evaluation_edit', {id: grille.id}) }}" class="btn btn-primary">
+                            Modifier
+                        </a>
+                        <form method="post" action="{{ path('app_grille_evaluation_delete', {id: grille.id}) }}"
+                              onsubmit="return confirm('Supprimer cette grille ? Les évaluations déjà validées resteront conservées.');">
+                            <input type="hidden" name="_token" value="{{ csrf_token('delete_grille_' ~ grille.id) }}">
+                            <button type="submit" class="btn btn-delete">Supprimer</button>
+                        </form>
+                    {% endif %}
+                </div>
+            </div>
+
+            {% if grille.description %}
+                <div class="alert alert-light border mb-4">
+                    {{ grille.description|nl2br }}
+                </div>
+            {% endif %}
+
+            <div class="card">
+                <div class="card-header">
+                    <h5 class="mb-0">Aperçu de la grille</h5>
+                </div>
+                <div class="table-responsive">
+                    <table class="table table-bordered align-middle mb-0">
+                        <thead class="table-light">
+                            <tr>
+                                <th style="width: 35%;">Critère</th>
+                                {% for niveau in grille.niveaux %}
+                                    <th class="text-center">
+                                        {{ niveau.libelle }}
+                                        {% if niveau.valeur is not null %}
+                                            <div class="small text-muted fw-normal">({{ niveau.valeur }} pts)</div>
+                                        {% endif %}
+                                    </th>
+                                {% endfor %}
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for critere in grille.criteres %}
+                                <tr>
+                                    <td>
+                                        <strong>{{ critere.libelle }}</strong>
+                                        {% if critere.description %}
+                                            <div class="small text-muted">{{ critere.description }}</div>
+                                        {% endif %}
+                                    </td>
+                                    {% for niveau in grille.niveaux %}
+                                        <td class="text-center text-muted">&#9744;</td>
+                                    {% endfor %}
+                                </tr>
+                            {% else %}
+                                <tr>
+                                    <td colspan="{{ grille.niveaux|length + 1 }}" class="text-center text-muted py-3">
+                                        Aucun critère défini dans cette grille.
+                                    </td>
+                                </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+            <div class="mt-4">
+                <a href="{{ path('app_grille_evaluation_index') }}" class="btn btn-secondary">
+                    <i class="fa-solid fa-arrow-left me-1" aria-hidden="true"></i> Retour à la liste
+                </a>
+            </div>
+        </section>
+    </div>
+{% endblock %}
