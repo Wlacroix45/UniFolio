@@ -28,7 +28,7 @@ class DepartementCrudController extends AbstractCrudController
             IdField::new('id')->hideOnForm(),
             TextField::new('libelle'),
             TextField::new('sigle', 'Sigle OréBUT')->setRequired(false),
-            ImageField::new('logo_name', 'Logo')->setBasePath('uploads/departement/logo')->setUploadDir('public/departement/logo'),
+            ImageField::new('logo_name', 'Logo')->setBasePath('uploads/departement/logo')->setUploadDir('public/uploads/departement/logo'),
             TelephoneField::new('tel_contact'),
             ColorField::new('couleur'),
             TextEditorField::new('description'),
