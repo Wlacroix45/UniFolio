@@ -1,10 +1,5 @@
 <?php
 
-/*
- * Copyright (c) 2023. | Cyndel Herolt | IUT de Troyes  - All Rights Reserved
- * @author cyndelherolt
- * @project UniFolio
- */
 
 namespace App\Controller;
 
@@ -230,7 +225,7 @@ class PortfolioController extends BaseController
                     if ($parcours === null) {
                         $referentiel = $dept->getApcReferentiels();
 
-                        $competences = $competenceRepository->findBy(['referentiel' => $referentiel->first()]);
+                        $competences = $competenceRepository->findBy(['referentiel' => $referentiel->first(), 'orebutSupprimeLe' => null]);
                         foreach ($competences as $competence) {
                             $niveaux[] = $apcNiveauRepository->findByAnnee($competence, $annee->getOrdre());
                             foreach ($niveaux as $niveau) {

@@ -1,30 +1,28 @@
-<article class="ev-trace" id="trace-{{ trace.id }}">
-    <h3>{{ trace.titre|default('Trace sans titre') }}</h3>
+{% set iaConception = {0: 'aucune', 1: 'aide', 2: 'prompt', 3: 'non renseignée'} %}
+{% set iaRealisation = {0: 'aucune', 1: 'faible', 2: 'moyenne', 3: 'avancée', 4: 'non renseignée'} %}
 
-    <dl class="ev-meta">
-        {% if trace.dateRealisation %}
-            <div><dt>Réalisée le</dt><dd class="ev-num">{{ trace.dateRealisation|date('d.m.Y') }}</dd></div>
-        {% endif %}
-        {% if trace.contexte %}<div><dt>Contexte</dt><dd>{{ trace.contexte }}</dd></div>{% endif %}
-        <div><dt>Conception IA</dt><dd>{{ trace.conceptionIa.libelle }}</dd></div>
-        <div><dt>Réalisation IA</dt><dd>{{ trace.realisationIa.libelle }}</dd></div>
-    </dl>
+<article class="ev-carte ev-trace" id="trace-{{ trace.id }}">
+    <header class="ev-carte__tete">
+        <h3>{{ trace.titre|default('Trace sans titre') }}</h3>
+    </header>
 
-    {% if trace.validations is not empty %}
-        <ul class="ev-competences" aria-label="Compétences revendiquées">
-            {% for validation in trace.validations %}
-                {% set niveau = validation.apcNiveau %}
-                <li class="ev-competence {{ niveau.competences ? niveau.competences.couleur }}">
-                    <strong>{{ niveau.competences ? niveau.competences.nomCourt }}</strong>
-                    <span>{{ niveau.libelle }}</span>
-                </li>
-            {% endfor %}
-        </ul>
-    {% endif %}
+    <p class="ev-infos">
+        {% if trace.dateRealisation %}<span class="ev-num">{{ trace.dateRealisation|date('d.m.Y') }}</span>{% endif %}
+        {% if trace.contexte %}<span>{{ trace.contexte }}</span>{% endif %}
+        <span title="{{ trace.conceptionIa.libelle }}">IA conception : {{ iaConception[trace.conceptionIa.value] }}</span>
+        <span title="{{ trace.realisationIa.libelle }}">IA réalisation : {{ iaRealisation[trace.realisationIa.value] }}</span>
+    </p>
+
+    {% for validation in trace.validations %}
+        <div class="ev-visee" data-comp="{{ validation.apcNiveau.competences ? validation.apcNiveau.competences.couleur }}">
+            <span class="ev-visee__etiquette">Compétence visée</span>
+            {{ include('evaluation/_competence.html.twig', {niveau: validation.apcNiveau}) }}
+        </div>
+    {% endfor %}
 
     {% if trace.contenu %}
         {% set type = trace.typeTrace|default('') %}
-        <figure class="ev-medias">
+        <div class="ev-medias">
             {% for brut in trace.contenu %}
                 {% set url = brut|url_sure %}
                 {% if url is null %}
@@ -32,23 +30,36 @@
                 {% else %}
                     {% set src = asset(url) %}
                     {% if 'TraceTypeImage' in type %}
-                        <a href="{{ src }}" target="_blank" rel="noopener">
-                            <img src="{{ src }}" alt="{{ trace.legende|default(trace.titre) }}" loading="lazy">
-                        </a>
+                        <figure class="ev-apercu">
+                            <button type="button" class="ev-apercu__bouton"
+                                    data-action="evaluation#agrandir"
+                                    data-evaluation-src-param="{{ src }}"
+                                    data-evaluation-alt-param="{{ trace.legende|default(trace.titre) }}"
+                                    aria-label="Agrandir l'aperçu : {{ trace.legende|default(trace.titre) }}">
+                                <img src="{{ src }}" alt="{{ trace.legende|default(trace.titre) }}" loading="lazy">
+                                <span class="ev-apercu__agrandir">Agrandir l'aperçu</span>
+                            </button>
+                        </figure>
                     {% elseif 'TraceTypePdf' in type %}
                         <iframe src="{{ src }}" title="PDF : {{ trace.titre }}" class="ev-pdf" loading="lazy"></iframe>
-                        <a href="{{ src }}" target="_blank" rel="noopener">Ouvrir le PDF ↗</a>
+                        <a class="ev-lien-ext" href="{{ src }}" target="_blank" rel="noopener">
+                            Ouvrir le PDF
+                        </a>
                     {% elseif 'TraceTypeVideo' in type %}
                         <iframe src="{{ src }}" title="Vidéo : {{ trace.titre }}" class="ev-video" loading="lazy"
                                 allow="encrypted-media; picture-in-picture" allowfullscreen></iframe>
-                        <a href="{{ src }}" target="_blank" rel="noopener">Ouvrir la vidéo ↗</a>
+                        <a class="ev-lien-ext" href="{{ src }}" target="_blank" rel="noopener">
+                            Ouvrir la vidéo
+                        </a>
                     {% else %}
-                        <a href="{{ src }}" target="_blank" rel="noopener noreferrer">{{ url }} ↗</a>
+                        <a class="ev-lien-ext" href="{{ src }}" target="_blank" rel="noopener noreferrer">
+                            {% if 'github.com' in url %}Dépôt GitHub{% else %}Lien externe{% endif %}
+                            </a>
                     {% endif %}
                 {% endif %}
             {% endfor %}
-            {% if trace.legende %}<figcaption>{{ trace.legende }}</figcaption>{% endif %}
-        </figure>
+        </div>
+        {% if trace.legende %}<p class="ev-legende">{{ trace.legende }}</p>{% endif %}
     {% endif %}
 
     {% if trace.description %}
@@ -61,7 +72,7 @@
             {% for commentaire in trace.commentaires %}
                 <p>
                     <strong>{{ commentaire.enseignant ? commentaire.enseignant.prenom ~ ' ' ~ commentaire.enseignant.nom : 'Administrateur' }}</strong>
-                    · {{ commentaire.visibilite ? 'public' : 'privé' }}<br>
+                    <span>· {{ commentaire.visibilite ? 'public' : 'privé' }}</span><br>
                     {{ commentaire.contenu }}
                 </p>
             {% endfor %}

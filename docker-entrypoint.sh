@@ -33,32 +33,33 @@ fi
 
 #init bd
 echo "==> Initialisation de la base de données Symfony..."
-php bin/console doctrine:database:create --if-not-exists --no-interaction || true
-# drop ancienne fk templates
-if [ -n "$DATABASE_URL" ]; then
-    php -r '
-        $url = getenv("DATABASE_URL");
-        if (!$url) exit(0);
-        $p = parse_url($url);
-        $db = ltrim($p["path"] ?? "", "/");
-        if (!$db) exit(0);
-        try {
-            $pdo = new PDO(
-                "mysql:host=" . ($p["host"] ?? "localhost") . ";port=" . ($p["port"] ?? 3306) . ";dbname=$db",
-                rawurldecode($p["user"] ?? "root"),
-                rawurldecode($p["pass"] ?? "")
-            );
-            $stmt = $pdo->query("SELECT CONSTRAINT_NAME FROM information_schema.KEY_COLUMN_USAGE WHERE TABLE_SCHEMA = " . $pdo->quote($db) . " AND TABLE_NAME = '\''page'\'' AND COLUMN_NAME = '\''templates_id'\'' AND REFERENCED_TABLE_NAME IS NOT NULL");
-            foreach ($stmt->fetchAll(PDO::FETCH_COLUMN) as $fk) {
-                $pdo->exec("ALTER TABLE page DROP FOREIGN KEY `" . str_replace("`", "", $fk) . "`");
-            }
-        } catch (Exception $e) {
-            exit(0);
-        }
-    ' || true
+php bin/console doctrine:database:create --if-not-exists --no-interaction
+php bin/console doctrine:migrations:sync-metadata-storage --no-interaction
+
+NB_TABLES=$(php -r '
+    $p = parse_url(getenv("DATABASE_URL"));
+    $pdo = new PDO(
+        sprintf("mysql:host=%s;port=%d;dbname=%s", $p["host"], $p["port"] ?? 3306, ltrim($p["path"], "/")),
+        rawurldecode($p["user"] ?? "root"),
+        rawurldecode($p["pass"] ?? "")
+    );
+    echo $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> \"doctrine_migration_versions\"")->fetchColumn();
+')
+
+if [ "$NB_TABLES" = "0" ]; then
+    # si base vide
+    echo "==> Base vide : création du schéma..."
+    php bin/console doctrine:schema:create --no-interaction
+    php bin/console doctrine:migrations:version --add --all --no-interaction
+else
+    # si base existante
+    echo "==> Base existante : application des migrations..."
+    php bin/console doctrine:migrations:migrate --no-interaction --allow-no-migration
 fi
-php bin/console doctrine:schema:update --force --no-interaction || true
-php bin/console doctrine:fixtures:load -n || true
+
+if [ "$APP_ENV" = "dev" ]; then
+    php bin/console doctrine:fixtures:load -n || true
+fi
 
 #installation des assets Symfony
 echo "==> Installation des assets Symfony..."

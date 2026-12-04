@@ -1,12 +1,8 @@
 <?php
 
-/*
- * Copyright (c) 2023. | Cyndel Herolt | IUT de Troyes  - All Rights Reserved
- * @author cyndelherolt
- * @project UniFolio
- */
 namespace App\Entity;
 
+use App\Entity\Traits\OrebutSyncTrait;
 use App\Repository\CompetenceRepository;
 use Doctrine\Common\Collections\ArrayCollection;
 use Doctrine\Common\Collections\Collection;
@@ -15,10 +11,15 @@ use Doctrine\ORM\Mapping as ORM;
 #[ORM\Entity(repositoryClass: CompetenceRepository::class)]
 class Competence
 {
+    use OrebutSyncTrait;
+
     #[ORM\Id]
-//    #[ORM\GeneratedValue]
+    #[ORM\GeneratedValue]
     #[ORM\Column]
     private ?int $id = null;
+
+    #[ORM\Column(nullable: true, unique: true)]
+    private ?int $intranetId = null;
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $libelle = null;
@@ -29,8 +30,8 @@ class Competence
     #[ORM\Column(length: 20, nullable: true)]
     private ?string $couleur = null;
 
-    #[ORM\Column(length: 20, nullable: true)]
-    private ?string $code = null;
+    #[ORM\Column(nullable: true)]
+    private ?int $numero = null;
 
     #[ORM\Column(length: 20, nullable: true)]
     private ?string $ue = null;
@@ -41,10 +42,24 @@ class Competence
     #[ORM\OneToMany(mappedBy: 'competences', targetEntity: ApcNiveau::class, cascade: ['persist'])]
     private Collection $apcNiveaux;
 
+    /**
+     * @var Collection<int, ApcComposanteEssentielle>
+     */
+    #[ORM\OneToMany(mappedBy: 'competence', targetEntity: ApcComposanteEssentielle::class)]
+    private Collection $composantesEssentielles;
+
+    /**
+     * @var Collection<int, ApcSituationProfessionnelle>
+     */
+    #[ORM\OneToMany(mappedBy: 'competence', targetEntity: ApcSituationProfessionnelle::class)]
+    private Collection $situationsProfessionnelles;
+
     public function __construct()
     {
         $this->validations = new ArrayCollection();
         $this->apcNiveaux = new ArrayCollection();
+        $this->composantesEssentielles = new ArrayCollection();
+        $this->situationsProfessionnelles = new ArrayCollection();
     }
 
     public function __toString(): string
@@ -52,15 +67,21 @@ class Competence
         return $this->libelle ?? '';
     }
 
-    public function setId(int $id): self
-    {
-        $this->id = $id;
-        return $this;
-    }
-
     public function getId(): ?int
     {
         return $this->id;
+    }
+
+    public function getIntranetId(): ?int
+    {
+        return $this->intranetId;
+    }
+
+    public function setIntranetId(?int $intranetId): self
+    {
+        $this->intranetId = $intranetId;
+
+        return $this;
     }
 
     public function getLibelle(): ?string
@@ -99,14 +120,14 @@ class Competence
         return $this;
     }
 
-    public function getCode(): ?string
+    public function getNumero(): ?int
     {
-        return $this->code;
+        return $this->numero;
     }
 
-    public function setCode(?string $code): self
+    public function setNumero(?int $numero): self
     {
-        $this->code = $code;
+        $this->numero = $numero;
 
         return $this;
     }
@@ -160,6 +181,60 @@ class Competence
             if ($apcNiveau->getCompetences() === $this) {
                 $apcNiveau->setCompetences(null);
             }
+        }
+
+        return $this;
+    }
+
+    /**
+     * @return Collection<int, ApcComposanteEssentielle>
+     */
+    public function getComposantesEssentielles(): Collection
+    {
+        return $this->composantesEssentielles;
+    }
+
+    public function addComposanteEssentielle(ApcComposanteEssentielle $composanteEssentielle): self
+    {
+        if (!$this->composantesEssentielles->contains($composanteEssentielle)) {
+            $this->composantesEssentielles->add($composanteEssentielle);
+            $composanteEssentielle->setCompetence($this);
+        }
+
+        return $this;
+    }
+
+    public function removeComposanteEssentielle(ApcComposanteEssentielle $composanteEssentielle): self
+    {
+        if ($this->composantesEssentielles->removeElement($composanteEssentielle) && $composanteEssentielle->getCompetence() === $this) {
+            $composanteEssentielle->setCompetence(null);
+        }
+
+        return $this;
+    }
+
+    /**
+     * @return Collection<int, ApcSituationProfessionnelle>
+     */
+    public function getSituationsProfessionnelles(): Collection
+    {
+        return $this->situationsProfessionnelles;
+    }
+
+    public function addSituationProfessionnelle(ApcSituationProfessionnelle $situationProfessionnelle): self
+    {
+        if (!$this->situationsProfessionnelles->contains($situationProfessionnelle)) {
+            $this->situationsProfessionnelles->add($situationProfessionnelle);
+            $situationProfessionnelle->setCompetence($this);
+        }
+
+        return $this;
+    }
+
+    public function removeSituationProfessionnelle(ApcSituationProfessionnelle $situationProfessionnelle): self
+    {
+        if ($this->situationsProfessionnelles->removeElement($situationProfessionnelle) && $situationProfessionnelle->getCompetence() === $this) {
+            $situationProfessionnelle->setCompetence(null);
         }
 
         return $this;

@@ -1,10 +1,5 @@
 <?php
 
-/*
- * Copyright (c) 2023. | Cyndel Herolt | IUT de Troyes  - All Rights Reserved
- * @author cyndelherolt
- * @project UniFolio
- */
 namespace App\Entity;
 
 use App\Repository\PortfolioRepository;
@@ -73,16 +68,6 @@ class Portfolio
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $snapshotTemplateNom = null;
-
-    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
-    private ?\DateTimeImmutable $dateBrouillonEvaluation = null;
-
-    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
-    private ?\DateTimeImmutable $dateValidationEvaluation = null;
-
-    #[ORM\ManyToOne]
-    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
-    private ?Enseignant $validateurEvaluation = null;
 
     public function __construct()
     {
@@ -355,46 +340,5 @@ class Portfolio
         $this->snapshotTemplateNom = $snapshotTemplateNom;
 
         return $this;
-    }
-
-    public function getDateBrouillonEvaluation(): ?\DateTimeImmutable
-    {
-        return $this->dateBrouillonEvaluation;
-    }
-
-    public function setDateBrouillonEvaluation(?\DateTimeImmutable $date): static
-    {
-        $this->dateBrouillonEvaluation = $date;
-
-        return $this;
-    }
-
-    public function getDateValidationEvaluation(): ?\DateTimeImmutable
-    {
-        return $this->dateValidationEvaluation;
-    }
-
-    public function setDateValidationEvaluation(?\DateTimeImmutable $date): static
-    {
-        $this->dateValidationEvaluation = $date;
-
-        return $this;
-    }
-
-    public function getValidateurEvaluation(): ?Enseignant
-    {
-        return $this->validateurEvaluation;
-    }
-
-    public function setValidateurEvaluation(?Enseignant $enseignant): static
-    {
-        $this->validateurEvaluation = $enseignant;
-
-        return $this;
-    }
-
-    public function isEvaluationValidee(): bool
-    {
-        return $this->dateValidationEvaluation !== null;
     }
 }

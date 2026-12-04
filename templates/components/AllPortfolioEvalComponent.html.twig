@@ -79,8 +79,11 @@
                     <th scope="row">{{ etudiant.nom|upper }} {{ etudiant.prenom }}</th>
                     <td>{{ portfolio.intitule|default('Sans titre') }}</td>
                     <td>
-                        {{ etudiant.semestre.libelle }}
-                        {% for g in etudiant.groupe %}{% if g.typeGroupe and g.typeGroupe.type == 'TP' %} · {{ g.libelle }}{% endif %}{% endfor %}
+                        {% set groupes = [] %}
+                        {% for g in etudiant.groupe %}
+                            {% if g.typeGroupe and g.typeGroupe.type == 'TP' and g.libelle not in groupes %}{% set groupes = groupes|merge([g.libelle]) %}{% endif %}
+                        {% endfor %}
+                        {{ ([etudiant.semestre.libelle]|merge(groupes))|join(' · ') }}
                     </td>
                     <td class="ev-num">{{ ligne.evaluees }}/{{ ligne.total }}</td>
                     <td class="ev-num">{{ portfolio.dateModification ? portfolio.dateModification|date('d.m.Y') : '—' }}</td>

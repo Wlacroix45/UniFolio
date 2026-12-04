@@ -96,7 +96,7 @@ class ImportUsersCommandTest extends TestCase
     {
         $departement = (new Departement())->setLibelle('MMI');
         $deptRepo = $this->createStub(DepartementRepository::class);
-        $deptRepo->method('findOneBy')->with(['libelle' => 'MMI'])->willReturn($departement);
+        $deptRepo->method('findOneByIdentifiant')->with('MMI')->willReturn($departement);
 
         $import = $this->createMock(ImportUser::class);
         $import->expects($this->once())
@@ -123,8 +123,7 @@ class ImportUsersCommandTest extends TestCase
     public function testErreurDepartementIntrouvable(): void
     {
         $deptRepo = $this->createStub(DepartementRepository::class);
-        $deptRepo->method('findOneBy')->willReturn(null);
-        $deptRepo->method('findAll')->willReturn([]);
+        $deptRepo->method('findOneByIdentifiant')->willReturn(null);
 
         $tester = $this->tester($this->createStub(ImportUser::class), $deptRepo);
 

@@ -1,0 +1,87 @@
+{% extends '@EasyAdmin/page/content.html.twig' %}
+
+{% form_theme form '@EasyAdmin/symfony-form-themes/bootstrap_5_layout.html.twig' %}
+
+{% block content_title %}
+    Synchronisation OréBUT
+{% endblock %}
+
+{% macro element(ligne) %}{{ ligne.type }} {{ ligne.id ?? '-' }} : {{ ligne.libelle }}{% endmacro %}
+
+{% macro lien(ligne) %}{{ ligne.type }} : {{ ligne.source }} vers {{ ligne.cible }}{% endmacro %}
+
+{% block main %}
+    {% if erreur is not null %}
+        <div class="alert alert-danger" role="alert">
+            <i class="fas fa-circle-exclamation me-2"></i>{{ erreur }}
+        </div>
+    {% endif %}
+
+    <div class="card shadow-sm mb-4" style="max-width: 48rem;">
+        <div class="card-body">
+            <p class="text-muted">
+                Importe ou met à jour le référentiel national d'un département. Les éléments disparus d'OréBUT sont
+                conservés et marqués comme supprimés. Les adaptations locales ne sont jamais modifiées.
+            </p>
+            {{ form_start(form, { action: path('admin_orebut_sync_index'), attr: { onsubmit: "this.querySelector('button[type=submit]').disabled = true" } }) }}
+            <div class="mb-4">{{ form_row(form.sigle) }}</div>
+            <div class="mb-4">{{ form_row(form.annee) }}</div>
+            <div class="d-flex justify-content-end">
+                <button type="submit" class="btn btn-primary">
+                    <i class="fas fa-rotate me-1"></i> Synchroniser
+                </button>
+            </div>
+            {{ form_end(form) }}
+        </div>
+    </div>
+
+    {% if rapport is not null %}
+        <div class="alert alert-success" role="alert">
+            <i class="fas fa-circle-check me-2"></i>{{ titre }} :
+            {{ rapport.estVide ? 'référentiel déjà à jour.' : 'référentiel synchronisé.' }}
+            {% if rapport.departementCree is not null %}
+                Département créé : {{ rapport.departementCree }}.
+            {% endif %}
+        </div>
+
+        {% set sections = [
+            { titre: 'Ajoutés', lignes: rapport.ajoutes, type: 'element' },
+            { titre: 'Modifiés', lignes: rapport.modifies, type: 'modifie' },
+            { titre: 'Supprimés dans OréBUT', lignes: rapport.supprimes, type: 'element' },
+            { titre: 'Restaurés', lignes: rapport.restaures, type: 'element' },
+            { titre: 'Valeurs locales remplacées', lignes: rapport.valeursLocalesRemplacees, type: 'valeur' },
+            { titre: 'Liens ajoutés', lignes: rapport.liensAjoutes, type: 'lien' },
+            { titre: 'Liens retirés', lignes: rapport.liensRetires, type: 'lien' },
+            { titre: 'Liens ignorés', lignes: rapport.liensIgnores, type: 'lien' },
+        ] %}
+
+        <div class="card shadow-sm">
+            <div class="card-body">
+                {% for section in sections %}
+                    {% if section.lignes is empty %}
+                        <div class="text-muted py-1">{{ section.titre }} : 0</div>
+                    {% else %}
+                        <details class="py-1">
+                            <summary><strong>{{ section.titre }} : {{ section.lignes|length }}</strong></summary>
+                            <ul class="mb-2">
+                                {% for ligne in section.lignes %}
+                                    <li>
+                                        {%- if section.type == 'lien' -%}
+                                            {{ _self.lien(ligne) }}
+                                        {%- elseif section.type == 'modifie' -%}
+                                            {{ _self.element(ligne) }} ({{ ligne.champs|join(', ') }})
+                                        {%- elseif section.type == 'valeur' -%}
+                                            {{ _self.element(ligne) }}, {{ ligne.champ }} : {{ ligne.valeur is same as(null) ? 'vide' : (ligne.valeur is same as(true) ? 'oui' : (ligne.valeur is same as(false) ? 'non' : ligne.valeur)) }}
+                                        {%- else -%}
+                                            {{ _self.element(ligne) }}
+                                        {%- endif -%}
+                                    </li>
+                                {% endfor %}
+                            </ul>
+                        </details>
+                    {% endif %}
+                {% endfor %}
+            </div>
+        </div>
+    {% endif %}
+{% endblock %}

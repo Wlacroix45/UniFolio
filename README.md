@@ -49,6 +49,7 @@ Une fois les conteneurs lancés, ouvrez votre navigateur à l'adresse :
   ```
 
 - **Arrêter les conteneurs et réinitialiser les volumes de données :**
+
   ```bash
   docker compose down -v
   ```
@@ -127,6 +128,14 @@ L'application sera accessible à l'adresse : `http://localhost:8000`
 - Personnalisation des compétences et projets
 - Interface d'administration
 
+## premier administrateur
+
+```bash
+php bin/console app:create-admin admin --email=admin@exemple.fr
+```
+
+le mot de passe est demandé de façon masquée (12 caractères minimum). le compte a ROLE_ADMIN, sans enseignant ni étudiant associé. avec docker : `docker compose exec app php bin/console app:create-admin admin`. en mode non interactif (`-n`), le mot de passe est lu dans la variable `ADMIN_PASSWORD`.
+
 ## import des utilisateurs
 
 ```bash
@@ -139,6 +148,30 @@ php bin/console app:import-users -p import_csv/exemple_utilisateurs.csv --export
 colonnes requises : nom, prenom, mail. role en option.
 
 --export ecrit les identifiants crees dans un csv : nom, prenom, username, password.
+
+## import des référentiels OréBUT
+
+Un seul département :
+
+```bash
+php bin/console app:orebut:sync MMI 2021
+```
+
+arguments : sigle OréBUT (ou ID / libellé d'un département existant ayant un sigle), puis année du PN. le département est créé s'il n'existe pas.
+
+Tous les départements d'OréBUT, pour une ou plusieurs années de PN :
+
+```bash
+php bin/console app:orebut:sync-all 2021
+php bin/console app:orebut:sync-all 2021 2027
+```
+
+-v affiche aussi le détail des éléments ajoutés, des liens ajoutés et des liens ignorés.
+
+```bash
+php bin/console app:orebut:sync MMI 2021 -v
+php bin/console app:orebut:sync-all 2021 -v
+```
 
 ## tests
 

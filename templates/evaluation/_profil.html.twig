@@ -1,21 +1,29 @@
-<header class="ev-profil ev-statut--{{ statut.value }}">
-    <h2>{{ etudiant.prenom }} <span>{{ etudiant.nom }}</span></h2>
-    <dl class="ev-meta">
-        <div>
-            <dt>Semestre</dt>
-            <dd>{{ etudiant.semestre ? etudiant.semestre.libelle : '—' }}</dd>
-        </div>
-        <div>
-            <dt>Groupe</dt>
-            <dd>{{ etudiant.groupesAsString|default('—') }}</dd>
-        </div>
-        {% set parcours = etudiant.groupe.toArray|map(g => g.apcParcours)|filter(p => p is not null)|first %}
-        {% if parcours %}
-            <div><dt>Parcours</dt><dd>{{ parcours.libelle }}</dd></div>
-        {% endif %}
-        <div>
-            <dt>Avancement</dt>
-            <dd><span class="ev-point"></span> {{ statut.libelleSingulier }} · <span class="ev-num">{{ evaluees }}/{{ total }}</span></dd>
-        </div>
-    </dl>
+{% set groupes = [] %}
+{% for g in etudiant.groupe %}
+    {% if g.libelle and g.libelle not in groupes %}{% set groupes = groupes|merge([g.libelle]) %}{% endif %}
+{% endfor %}
+{% set parcours = etudiant.groupe.toArray|map(g => g.apcParcours)|filter(p => p is not null)|first %}
+{% set semestre = etudiant.semestre ? etudiant.semestre.libelle : null %}
+{% set pct = total > 0 ? (evaluees / total * 100)|round : 0 %}
+
+<header class="ev-profil">
+    <div class="ev-profil__ligne">
+        <h2>{{ etudiant.prenom }} <span>{{ etudiant.nom|upper }}</span></h2>
+    </div>
+
+    <p class="ev-profil__synthese">
+        {{ [semestre, parcours ? 'Parcours ' ~ parcours.libelle : null]|filter(x => x)|join(' · ')|default('Parcours non renseigné') }}
+    </p>
+    {% if groupes|length > 0 %}
+        <details class="ev-groupes" data-live-ignore>
+            <summary>+ Détails groupes</summary>
+            <ul>{% for g in groupes %}<li>{{ g }}</li>{% endfor %}</ul>
+        </details>
+    {% endif %}
+
+    <div class="ev-progression" role="progressbar" aria-valuemin="0" aria-valuemax="{{ total }}"
+         aria-valuenow="{{ evaluees }}" aria-label="Compétences évaluées">
+        <div class="ev-progression__piste"><div class="ev-progression__barre" style="width: {{ pct }}%"></div></div>
+        <span class="ev-num">{{ evaluees }}/{{ total }} évalués</span>
+    </div>
 </header>

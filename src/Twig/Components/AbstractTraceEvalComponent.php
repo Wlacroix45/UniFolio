@@ -1,10 +1,5 @@
 <?php
 
-/*
- * Copyright (c) 2023. | Cyndel Herolt | IUT de Troyes  - All Rights Reserved
- * @author cyndelherolt
- * @project UniFolio
- */
 namespace App\Twig\Components;
 
 use App\Controller\BaseController;
@@ -31,7 +26,6 @@ use Symfony\UX\LiveComponent\DefaultActionTrait;
 
 class AbstractTraceEvalComponent extends BaseController
 {
-//todo: corriger le bug de form reponse (un pour chaque commentaire)
     use DefaultActionTrait;
 
     #[LiveProp]
@@ -67,12 +61,10 @@ class AbstractTraceEvalComponent extends BaseController
         protected ValidationRepository $validationRepository,
         protected CommentaireRepository $commentaireRepository,
         #[Required] public Security $security,
-        EventDispatcherInterface $eventDispatcher,
-        protected EvaluationPortfolio $evaluationPortfolio
+        EventDispatcherInterface $eventDispatcher
     ) {
 //        $this->Trace = $this->getTrace();
 
-        // Créez une instance de votre entité Commentaire
         $this->commentaire = new Commentaire();
         $this->eventDispatcher = $eventDispatcher;
     }
@@ -92,14 +84,10 @@ class AbstractTraceEvalComponent extends BaseController
         if ($validation === null || $validation->getTrace()?->getId() !== $trace->getId()) {
             throw $this->createAccessDeniedException('Cette validation n\'appartient pas à la trace.');
         }
-        if ($this->evaluationPortfolio->isTraceVerrouillee($trace)) {
-            throw $this->createAccessDeniedException('L\'évaluation de ce portfolio est validée.');
-        }
         if (!isset(EvaluationPortfolio::NIVEAUX[$state])) {
             return;
         }
 
-        // Mettre à jour le validation dans la base de données
         $validation->setEtat($state);
         $validation->setEnseignant($this->security->getUser()->getEnseignant());
         $validation->setDateCreation(new \DateTime());
@@ -144,7 +132,6 @@ class AbstractTraceEvalComponent extends BaseController
 
         $this->commentContent = '';
         $this->commentVisibility = false;
-        // Ajoutez cette ligne pour préparer une nouvelle entité Commentaire pour la prochaine utilisation
         $this->commentaire = new Commentaire();
     }
 
@@ -180,14 +167,12 @@ class AbstractTraceEvalComponent extends BaseController
 
         $this->commentaireRepository->save($this->commentaire, true);
 
-//        if ($this->commentaire->isVisibilite() == 1) {
         $event = new CommentaireEvent($this->commentaire);
         $this->eventDispatcher->dispatch($event, CommentaireEvent::COMMENTED);
 //        }
 
         $this->commentResponseContent = '';
         $this->commentVisibility = false;
-        // Ajoutez cette ligne pour préparer une nouvelle entité Commentaire pour la prochaine utilisation
         $this->commentaire = new Commentaire();
     }
 
@@ -214,11 +199,6 @@ class AbstractTraceEvalComponent extends BaseController
     public function controlerAcces(): void
     {
         $this->denyAccessUnlessGranted(DepartementVoter::VIEW, $this->getTrace());
-    }
-
-    public function isVerrouillee(): bool
-    {
-        return $this->evaluationPortfolio->isTraceVerrouillee($this->getTrace());
     }
 
     public function getTrace(): ?Trace

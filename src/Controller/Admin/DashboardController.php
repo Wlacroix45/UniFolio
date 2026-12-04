@@ -1,10 +1,5 @@
 <?php
 
-/*
- * Copyright (c) 2023. | Cyndel Herolt | IUT de Troyes  - All Rights Reserved
- * @author cyndelherolt
- * @project UniFolio
- */
 namespace App\Controller\Admin;
 
 use App\Entity\Annee;
@@ -80,6 +75,8 @@ class DashboardController extends AbstractDashboardController
         yield MenuItem::linkTo(GroupeCrudController::class, 'Gestion des groupes', 'fas fa-list');
 
         yield MenuItem::section('Apc');
+        yield MenuItem::linkTo(OrebutSyncController::class, 'Synchronisation OréBUT', 'fas fa-rotate')
+            ->setAction('index');
         yield MenuItem::linkTo(ApcReferentielCrudController::class, 'Gestion des référentiels', 'fas fa-list');
         yield MenuItem::linkTo(ApcParcoursCrudController::class, 'Gestion des parcours', 'fas fa-list');
         yield MenuItem::linkTo(CompetenceCrudController::class, 'Gestion des compétences', 'fas fa-list');
