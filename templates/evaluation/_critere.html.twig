@@ -1,0 +1,47 @@
+{% set etat = validation.etat|default(0) %}
+{% set ouvert = ouvertId == validation.id %}
+<div class="ev-item{{ ouvert ? ' is-ouvert' }}" data-comp="{{ validation.apcNiveau.competences ? validation.apcNiveau.competences.couleur }}"
+     data-validation-id="{{ validation.id }}" data-etat="{{ etat }}">
+    <button type="button" class="ev-item__tete" aria-expanded="{{ ouvert ? 'true' : 'false' }}"
+            data-action="evaluation#aller live#action"
+            data-evaluation-cible-param="trace-{{ trace.id }}"
+            data-live-action-param="ouvrir"
+            data-live-id-param="{{ validation.id }}">
+        <span class="ev-item__trace">{{ trace.titre|default('Trace sans titre') }}</span>
+        <span class="ev-item__ligne">
+            {{ include('evaluation/_competence.html.twig', {niveau: validation.apcNiveau}) }}
+            {% if etat != 0 %}<span class="ev-niveau" data-niveau="{{ etat }}">{{ niveaux[etat] }}</span>{% endif %}
+        </span>
+    </button>
+
+    {% if ouvert %}
+        <div class="ev-item__corps">
+            <div class="ev-choix" role="radiogroup" aria-label="Niveau d'acquisition">
+                {% for valeur, libelle in niveaux %}
+                    <button type="button" role="radio" aria-checked="{{ etat == valeur ? 'true' : 'false' }}"
+                            data-niveau="{{ valeur }}"
+                            {{ not peutEvaluer ? 'disabled' }}
+                            data-action="live#action"
+                            data-live-action-param="noter"
+                            data-live-validation-param="{{ validation.id }}"
+                            data-live-niveau-param="{{ valeur }}">{{ libelle }}</button>
+                {% endfor %}
+            </div>
+
+            {% if peutEvaluer %}
+                <label class="ev-champ">
+                    <span>Appréciation ciblée</span>
+                    <textarea rows="2" maxlength="500" data-model="norender|notes.v{{ validation.id }}"
+                              placeholder="Un mot sur cette compétence (privé)"></textarea>
+                </label>
+                <button type="button" class="ev-btn ev-btn--discret"
+                        data-action="live#action"
+                        data-live-action-param="commenter"
+                        data-live-validation-param="{{ validation.id }}"
+                        data-loading="addAttribute(disabled)">
+                    Enregistrer l'appréciation
+                </button>
+            {% endif %}
+        </div>
+    {% endif %}
+</div>

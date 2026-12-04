@@ -5,55 +5,65 @@
 {% block body_class %}page-evaluation{% endblock %}
 
 {% block body %}
-    <div class="ev ev-vue">
-        <div class="ev-barre">
-            <a href="{{ path('enseignant_dashboard') }}" class="ev-barre__retour">← Portfolios</a>
-            <h1 class="ev-barre__titre">{{ portfolio.intitule|default('Portfolio sans titre') }}</h1>
-            {% if portfolio.annee %}<span class="ev-barre__annee">{{ portfolio.annee.libelle }}</span>{% endif %}
-        </div>
-
+    <div class="ev ev-vue" data-controller="evaluation">
         <div class="ev-split">
-            <div class="ev-portfolio" tabindex="0" aria-label="Portfolio de l'étudiant">
-                <nav class="ev-sommaire" aria-label="Parties du portfolio">
+            <div class="ev-portfolio" aria-label="Portfolio de l'étudiant">
+                <div class="ev-entete">
+                    <a href="{{ path('enseignant_dashboard') }}" class="ev-entete__retour">← Portfolios</a>
+                    <h1>{{ portfolio.intitule|default('Portfolio sans titre') }}</h1>
+                    {% if portfolio.annee %}<span class="ev-entete__annee">{{ portfolio.annee.libelle }}</span>{% endif %}
+                </div>
+
+                <nav class="ev-onglets-vue" aria-label="Parties du portfolio">
                     {% for partie in parties %}
-                        <a href="#partie-{{ partie.page.id }}">
+                        <a href="#partie-{{ partie.page.id }}" data-evaluation-target="lien"
+                           data-action="evaluation#naviguer">
                             <span class="ev-num">{{ '%02d'|format(loop.index) }}</span>
                             {{ partie.page.intitule|default('Partie sans titre') }}
                         </a>
                     {% endfor %}
-                    {% if portfolio.cv %}<a href="#cv">CV</a>{% endif %}
+                    {% if portfolio.cv %}
+                        <a href="#cv" data-evaluation-target="lien" data-action="evaluation#naviguer">CV</a>
+                    {% endif %}
                 </nav>
 
-                {% if portfolio.description %}
-                    <div class="ev-chapeau">{{ portfolio.description|default('')|sanitize_html('texte_etudiant') }}</div>
-                {% endif %}
+                <div class="ev-contenu">
+                    {% if portfolio.description %}
+                        <div class="ev-chapeau">{{ portfolio.description|default('')|sanitize_html('texte_etudiant') }}</div>
+                    {% endif %}
 
-                {% for partie in parties %}
-                    <section class="ev-partie" id="partie-{{ partie.page.id }}">
-                        <header class="ev-partie__tete">
-                            <span class="ev-num">{{ '%02d'|format(loop.index) }}</span>
-                            <div>
-                                <h2>{{ partie.page.intitule|default('Partie sans titre') }}</h2>
-                                {% if partie.page.description %}<p>{{ partie.page.description }}</p>{% endif %}
-                            </div>
-                        </header>
+                    {% for partie in parties %}
+                        <section class="ev-partie" id="partie-{{ partie.page.id }}" data-evaluation-target="section">
+                            <header class="ev-partie__tete">
+                                <span class="ev-num">{{ '%02d'|format(loop.index) }}</span>
+                                <div>
+                                    <h2>{{ partie.page.intitule|default('Partie sans titre') }}</h2>
+                                    {% if partie.page.description %}<p>{{ partie.page.description }}</p>{% endif %}
+                                </div>
+                            </header>
 
-                        {% for trace in partie.traces %}
-                            {{ include('evaluation/_trace.html.twig', {trace: trace}) }}
-                        {% else %}
-                            <p class="ev-vide">Aucune trace dans cette partie.</p>
-                        {% endfor %}
-                    </section>
-                {% else %}
-                    <p class="ev-vide">Ce portfolio ne contient aucune partie.</p>
-                {% endfor %}
+                            {% for trace in partie.traces %}
+                                {{ include('evaluation/_trace.html.twig', {trace: trace}) }}
+                            {% else %}
+                                <p class="ev-vide">Aucune trace dans cette partie.</p>
+                            {% endfor %}
+                        </section>
+                    {% else %}
+                        <p class="ev-vide">Ce portfolio ne contient aucune partie.</p>
+                    {% endfor %}
 
-                {% if portfolio.cv %}
-                    {{ include('evaluation/_cv.html.twig', {cv: portfolio.cv}) }}
-                {% endif %}
+                    {% if portfolio.cv %}
+                        {{ include('evaluation/_cv.html.twig', {cv: portfolio.cv}) }}
+                    {% endif %}
+                </div>
             </div>
 
             {{ component('PortfolioEvaluationComponent', {portfolioId: portfolio.id}) }}
         </div>
+
+        <dialog class="ev-lightbox" data-evaluation-target="lightbox" data-action="click->evaluation#fermer">
+            <img src="" alt="" data-evaluation-target="image">
+            <button type="button" class="ev-lightbox__fermer" data-action="evaluation#fermer" aria-label="Fermer l'aperçu">Fermer</button>
+        </dialog>
     </div>
 {% endblock %}

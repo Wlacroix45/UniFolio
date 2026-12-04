@@ -1,4 +1,4 @@
-<section class="ev-partie" id="cv">
+<section class="ev-partie" id="cv" data-evaluation-target="section">
     <header class="ev-partie__tete">
         <span class="ev-num">CV</span>
         <div>
@@ -14,9 +14,9 @@
         'Réseaux': cv.reseaux,
     } %}
         {% if liste %}
-            <div class="ev-cv-bloc">
+            <div class="ev-carte ev-cv-bloc">
                 <h3>{{ titre }}</h3>
-                <ul>
+                <ul class="ev-etiquettes">
                     {% for element in liste %}
                         <li>
                             {% if titre == 'Réseaux' and element|url_sure %}
@@ -33,7 +33,7 @@
 
     {% for titre, entrees in {'Expériences': cv.experience, 'Formations': cv.formation} %}
         {% if entrees is not empty %}
-            <div class="ev-cv-bloc">
+            <div class="ev-carte ev-cv-bloc">
                 <h3>{{ titre }}</h3>
                 {% for entree in entrees %}
                     <div class="ev-cv-entree">
