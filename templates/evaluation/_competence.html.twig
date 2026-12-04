@@ -1,0 +1,8 @@
+{% set comp = niveau.competences %}
+{% set nom = comp ? comp.nomCourt|default('') : '' %}
+{% set libelle = niveau.libelle|default('') %}
+{% set reste = (nom != '' and (libelle|lower) starts with (nom|lower)) ? libelle|slice(nom|length)|trim(' :-–—.') : libelle %}
+<span class="ev-comp" data-comp="{{ comp ? comp.couleur }}">
+    {% if nom != '' %}<span class="ev-comp__badge">{{ nom }}</span>{% endif %}
+    {% if reste != '' %}<span class="ev-comp__texte">{{ reste }}</span>{% endif %}
+</span>

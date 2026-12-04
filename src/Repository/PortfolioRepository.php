@@ -1,10 +1,5 @@
 <?php
 
-/*
- * Copyright (c) 2023. | Cyndel Herolt | IUT de Troyes  - All Rights Reserved
- * @author cyndelherolt
- * @project UniFolio
- */
 namespace App\Repository;
 
 use App\Entity\ApcNiveau;
@@ -65,16 +60,14 @@ class PortfolioRepository extends ServiceEntityRepository
             . ' JOIN vd.trace td JOIN td.ordreTrace otd JOIN otd.page pad JOIN pad.ordrePage opd'
             . ' WHERE opd.portfolio = p AND vd.etat <> 0)';
 
+        $incomplete = 'EXISTS (SELECT 1 FROM ' . Validation::class . ' vi'
+            . ' JOIN vi.trace ti JOIN ti.ordreTrace oti JOIN oti.page pai JOIN pai.ordrePage opi'
+            . ' WHERE opi.portfolio = p AND vi.etat = 0)';
+
         match ($statut) {
-            EvaluationStatutEnum::A_EVALUER => $qb
-                ->andWhere('p.dateValidationEvaluation IS NULL')
-                ->andWhere('p.dateBrouillonEvaluation IS NULL')
-                ->andWhere('NOT ' . $demarree),
-            EvaluationStatutEnum::EN_COURS => $qb
-                ->andWhere('p.dateValidationEvaluation IS NULL')
-                ->andWhere('p.dateBrouillonEvaluation IS NOT NULL OR ' . $demarree),
-            EvaluationStatutEnum::EVALUE => $qb
-                ->andWhere('p.dateValidationEvaluation IS NOT NULL'),
+            EvaluationStatutEnum::A_EVALUER => $qb->andWhere('NOT ' . $demarree),
+            EvaluationStatutEnum::EN_COURS => $qb->andWhere($demarree)->andWhere($incomplete),
+            EvaluationStatutEnum::EVALUE => $qb->andWhere($demarree)->andWhere('NOT ' . $incomplete),
         };
 
         if (!empty($filtres['semestre'])) {

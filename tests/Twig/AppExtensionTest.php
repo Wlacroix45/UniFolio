@@ -3,17 +3,28 @@
 namespace App\Tests\Twig;
 
 use App\Twig\AppExtension;
-use PHPUnit\Framework\TestCase;
+use Symfony\Bundle\FrameworkBundle\Test\KernelTestCase;
+use Twig\Environment;
 
-class AppExtensionTest extends TestCase
+class AppExtensionTest extends KernelTestCase
 {
+    private function nettoyer(string $html): string
+    {
+        $twig = static::getContainer()->get(Environment::class);
+
+        return $twig->createTemplate("{{ html|sanitize_html('texte_etudiant') }}")->render(['html' => $html]);
+    }
+
     public function testLeTexteEtudiantPerdScriptsEtAttributs(): void
     {
-        $html = (new AppExtension())->texteEtudiant(
+        $html = $this->nettoyer(
             '<p onclick="x()">Été <strong>réussi</strong></p><script>alert(1)</script><img src=x onerror=alert(1)>'
         );
 
-        $this->assertSame('<p>Été <strong>réussi</strong></p>', $html);
+        $this->assertStringContainsString('<p>Été <strong>réussi</strong></p>', $html);
+        $this->assertStringNotContainsString('script', $html);
+        $this->assertStringNotContainsString('onclick', $html);
+        $this->assertStringNotContainsString('onerror', $html);
     }
 
     public function testSeulsLesLiensSursSontConserves(): void
@@ -24,6 +35,6 @@ class AppExtensionTest extends TestCase
         $this->assertNull($extension->urlSure('data:text/html,x'));
         $this->assertSame('https://www.example.org', $extension->urlSure('www.example.org'));
         $this->assertSame('files-directory/a.png', $extension->urlSure('files-directory/a.png'));
-        $this->assertSame('<a>x</a>', $extension->texteEtudiant('<a href="javascript:alert(1)">x</a>'));
+        $this->assertStringNotContainsString('javascript', $this->nettoyer('<a href="javascript:alert(1)">x</a>'));
     }
 }

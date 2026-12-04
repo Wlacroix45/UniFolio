@@ -5,8 +5,9 @@ namespace App\Twig\Components;
 use App\Controller\BaseController;
 use App\Entity\Commentaire;
 use App\Entity\Portfolio;
-use App\Enum\EvaluationStatutEnum;
+use App\Entity\Validation;
 use App\Event\CommentaireEvent;
+use App\Event\EvaluationEvent;
 use App\Repository\PortfolioRepository;
 use App\Security\Voter\DepartementVoter;
 use App\Service\EvaluationPortfolio;
@@ -14,6 +15,7 @@ use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 use Symfony\UX\LiveComponent\Attribute\AsLiveComponent;
 use Symfony\UX\LiveComponent\Attribute\LiveAction;
+use Symfony\UX\LiveComponent\Attribute\LiveArg;
 use Symfony\UX\LiveComponent\Attribute\LiveProp;
 use Symfony\UX\LiveComponent\Attribute\PostHydrate;
 use Symfony\UX\LiveComponent\DefaultActionTrait;
@@ -27,8 +29,11 @@ final class PortfolioEvaluationComponent extends BaseController
     #[LiveProp]
     public int $portfolioId = 0;
 
+    #[LiveProp]
+    public int $ouvert = 0;
+
     #[LiveProp(writable: true)]
-    public array $etats = [];
+    public array $notes = [];
 
     #[LiveProp(writable: true)]
     public string $appreciation = '';
@@ -55,12 +60,6 @@ final class PortfolioEvaluationComponent extends BaseController
     }
 
     #[PostMount]
-    public function initialiser(): void
-    {
-        $this->controlerAcces();
-        $this->chargerEtats();
-    }
-
     #[PostHydrate]
     public function controlerAcces(): void
     {
@@ -68,21 +67,101 @@ final class PortfolioEvaluationComponent extends BaseController
     }
 
     #[LiveAction]
-    public function enregistrer(): void
+    public function ouvrir(#[LiveArg] int $id): void
     {
-        $this->executer(
-            fn (Portfolio $p) => $this->evaluation->enregistrer($p, $this->getEtatsParId(), $this->getAuteur()),
-            'Brouillon enregistré.'
-        );
+        $this->ouvert = $this->ouvert === $id ? 0 : $id;
     }
 
     #[LiveAction]
-    public function valider(): void
+    public function noter(#[LiveArg] int $validation, #[LiveArg] int $niveau): void
     {
-        $this->executer(
-            fn (Portfolio $p) => $this->evaluation->valider($p, $this->getEtatsParId(), $this->getAuteur()),
-            'Évaluation validée et verrouillée.'
-        );
+        $cible = $this->validationEvaluable($validation);
+        if ($cible === null) {
+            return;
+        }
+        if (!isset(EvaluationPortfolio::NIVEAUX[$niveau])) {
+            $this->erreur = 'Niveau d\'évaluation inconnu.';
+
+            return;
+        }
+
+        if ((int) $cible->isEtat() !== $niveau) {
+            $cible->setEtat($niveau);
+            $cible->setEnseignant($this->dataUserSession->getEnseignant());
+            $cible->setDateCreation($cible->getDateCreation() ?? new \DateTime());
+            $cible->setDateModification(new \DateTime());
+            $this->entityManager->flush();
+
+            if ($cible->getTrace()?->getBibliotheque()?->getEtudiant() !== null) {
+                $this->eventDispatcher->dispatch(new EvaluationEvent($cible), EvaluationEvent::EVALUATED);
+            }
+        }
+
+        $this->succes = 'Niveau enregistré.';
+    }
+
+    #[LiveAction]
+    public function commenter(#[LiveArg] int $validation): void
+    {
+        $cible = $this->validationEvaluable($validation);
+        if ($cible === null) {
+            return;
+        }
+
+        $cle = 'v' . $validation;
+        $contenu = trim((string) ($this->notes[$cle] ?? ''));
+        if ($contenu === '') {
+            $this->erreur = 'Saisissez une appréciation avant de l\'enregistrer.';
+
+            return;
+        }
+
+        $competence = $cible->getApcNiveau()?->getCompetences()?->getNomCourt();
+        $commentaire = (new Commentaire())
+            ->setContenu(($competence ? $competence . ' : ' : '') . $contenu)
+            ->setVisibilite(false)
+            ->setEnseignant($this->dataUserSession->getEnseignant())
+            ->setTrace($cible->getTrace())
+            ->setDateCreation(new \DateTime())
+            ->setDateModification(new \DateTime());
+        $this->entityManager->persist($commentaire);
+        $this->entityManager->flush();
+
+        unset($this->notes[$cle]);
+        $this->succes = 'Appréciation enregistrée sur la trace (privée).';
+    }
+
+    #[LiveAction]
+    public function publier(): void
+    {
+        $portfolio = $this->getPortfolio();
+        $this->denyAccessUnlessGranted(DepartementVoter::EVALUATE, $portfolio);
+
+        $contenu = trim($this->appreciation);
+        if ($contenu === '') {
+            $this->erreur = 'Saisissez une appréciation avant de la publier.';
+
+            return;
+        }
+
+        $commentaire = (new Commentaire())
+            ->setContenu($contenu)
+            ->setVisibilite($this->appreciationVisible)
+            ->setEnseignant($this->dataUserSession->getEnseignant())
+            ->setPortfolio($portfolio)
+            ->setDateCreation(new \DateTime())
+            ->setDateModification(new \DateTime());
+        $portfolio->addCommentaire($commentaire);
+        $this->entityManager->persist($commentaire);
+        $this->entityManager->flush();
+
+        if ($this->appreciationVisible) {
+            $this->eventDispatcher->dispatch(new CommentaireEvent($commentaire), CommentaireEvent::COMMENTED);
+        }
+
+        $this->appreciation = '';
+        $this->appreciationVisible = false;
+        $this->succes = 'Appréciation globale publiée.';
     }
 
     public function getPortfolio(): Portfolio
@@ -105,18 +184,6 @@ final class PortfolioEvaluationComponent extends BaseController
         return EvaluationPortfolio::NIVEAUX;
     }
 
-    public function getStatut(): EvaluationStatutEnum
-    {
-        $portfolio = $this->getPortfolio();
-        if ($portfolio->isEvaluationValidee()) {
-            return EvaluationStatutEnum::EVALUE;
-        }
-
-        return $portfolio->getDateBrouillonEvaluation() !== null || $this->getNombreEvaluees() > 0
-            ? EvaluationStatutEnum::EN_COURS
-            : EvaluationStatutEnum::A_EVALUER;
-    }
-
     public function getNombreCompetences(): int
     {
         return count($this->evaluation->getValidations($this->getPortfolio()));
@@ -126,7 +193,7 @@ final class PortfolioEvaluationComponent extends BaseController
     {
         return count(array_filter(
             $this->evaluation->getValidations($this->getPortfolio()),
-            static fn ($validation) => (int) $validation->isEtat() !== 0
+            static fn (Validation $validation) => (int) $validation->isEtat() !== 0
         ));
     }
 
@@ -135,75 +202,16 @@ final class PortfolioEvaluationComponent extends BaseController
         return $this->isGranted(DepartementVoter::EVALUATE, $this->getPortfolio());
     }
 
-    public function isModifiable(): bool
-    {
-        return $this->isPeutEvaluer() && !$this->getPortfolio()->isEvaluationValidee();
-    }
-
-    private function executer(callable $action, string $succes): void
+    private function validationEvaluable(int $id): ?Validation
     {
         $portfolio = $this->getPortfolio();
         $this->denyAccessUnlessGranted(DepartementVoter::EVALUATE, $portfolio);
 
-        try {
-            $action($portfolio);
-        } catch (\DomainException $e) {
-            $this->erreur = $e->getMessage();
-
-            return;
+        $validation = $this->evaluation->getValidations($portfolio)[$id] ?? null;
+        if ($validation === null) {
+            $this->erreur = 'Cette compétence n\'appartient pas à ce portfolio. Rechargez la page.';
         }
 
-        $this->publierAppreciation($portfolio);
-        $this->chargerEtats();
-        $this->succes = $succes;
-    }
-
-    private function publierAppreciation(Portfolio $portfolio): void
-    {
-        $contenu = trim($this->appreciation);
-        if ($contenu === '') {
-            return;
-        }
-
-        $commentaire = (new Commentaire())
-            ->setContenu($contenu)
-            ->setVisibilite($this->appreciationVisible)
-            ->setEnseignant($this->getAuteur())
-            ->setPortfolio($portfolio)
-            ->setDateCreation(new \DateTime())
-            ->setDateModification(new \DateTime());
-        $portfolio->addCommentaire($commentaire);
-        $this->entityManager->persist($commentaire);
-        $this->entityManager->flush();
-
-        if ($this->appreciationVisible) {
-            $this->eventDispatcher->dispatch(new CommentaireEvent($commentaire), CommentaireEvent::COMMENTED);
-        }
-
-        $this->appreciation = '';
-        $this->appreciationVisible = false;
-    }
-
-    private function getAuteur(): ?\App\Entity\Enseignant
-    {
-        return $this->dataUserSession->getEnseignant();
-    }
-
-    private function getEtatsParId(): array
-    {
-        $etats = [];
-        foreach ($this->etats as $cle => $etat) {
-            $etats[(int) substr((string) $cle, 1)] = $etat;
-        }
-
-        return $etats;
-    }
-
-    private function chargerEtats(): void
-    {
-        $this->etats = [];
-        foreach ($this->evaluation->getValidations($this->getPortfolio()) as $id => $validation) {
-            $this->etats['v' . $id] = (string) (int) $validation->isEtat();
-        }
+        return $validation;
     }
 }
