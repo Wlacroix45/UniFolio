@@ -6,7 +6,7 @@ use App\Entity\Departement;
 use App\Entity\Etudiant;
 use App\Entity\Evaluation;
 use App\Entity\Portfolio;
-use App\Enum\EvaluationStatutEnum;
+use App\Enum\EvaluationGrilleStatutEnum;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -42,7 +42,7 @@ class EvaluationRepository extends ServiceEntityRepository
             ->where('e.etudiant = :etudiant')
             ->andWhere('e.statut = :statut')
             ->setParameter('etudiant', $etudiant)
-            ->setParameter('statut', EvaluationStatutEnum::VALIDEE)
+            ->setParameter('statut', EvaluationGrilleStatutEnum::VALIDEE)
             ->orderBy('e.dateValidation', 'DESC')
             ->getQuery()
             ->getResult();

@@ -1,64 +1,59 @@
 {% extends 'base.html.twig' %}
 
-{% block title %}UniFolio - {{ donnees.grille.titre ?? 'Évaluation' }}{% endblock %}
+{% block title %}UniFolio - Évaluation · {{ portfolio.etudiant.prenom }} {{ portfolio.etudiant.nom }}{% endblock %}
+
+{% block body_class %}page-evaluation{% endblock %}
 
 {% block body %}
-    <div class="content-container">
-        <nav style="--bs-breadcrumb-divider: '>';" aria-label="breadcrumb">
-            <ol class="breadcrumb">
-                {% if estEtudiant %}
-                    <li class="breadcrumb-item"><a href="{{ path('app_evaluation_etudiant_index') }}">Mes évaluations</a></li>
-                {% elseif evaluation.portfolio %}
-                    <li class="breadcrumb-item">
-                        <a href="{{ path('app_evaluation_portfolio_index', {id: evaluation.portfolio.id}) }}">Évaluations du portfolio</a>
-                    </li>
-                {% endif %}
-                <li class="breadcrumb-item active" aria-current="page">{{ donnees.grille.titre ?? 'Évaluation' }}</li>
-            </ol>
-        </nav>
+    <div class="ev ev-vue">
+        <div class="ev-barre">
+            <a href="{{ path('enseignant_dashboard') }}" class="ev-barre__retour">← Portfolios</a>
+            <h1 class="ev-barre__titre">{{ portfolio.intitule|default('Portfolio sans titre') }}</h1>
+            {% if portfolio.annee %}<span class="ev-barre__annee">{{ portfolio.annee.libelle }}</span>{% endif %}
+        </div>
 
-        <section>
-            <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mb-4">
-                <div>
-                    <h1 class="mb-1">{{ donnees.grille.titre ?? 'Évaluation' }}</h1>
-                    <ul class="card-infos-min mt-2">
-                        {% if evaluation.etudiant %}
-                            <li><span>Étudiant :</span> {{ evaluation.etudiant.prenom }} {{ evaluation.etudiant.nom }}</li>
-                        {% endif %}
-                        {% if evaluation.enseignant %}
-                            <li><span>Évaluateur :</span> {{ evaluation.enseignant.prenom }} {{ evaluation.enseignant.nom }}</li>
-                        {% endif %}
-                        {% if evaluation.validee and evaluation.dateValidation %}
-                            <li><span>Validée le :</span> {{ evaluation.dateValidation|date('d/m/Y H:i') }}</li>
+        <div class="ev-split">
+            <div class="ev-portfolio" tabindex="0" aria-label="Portfolio de l'étudiant">
+                <nav class="ev-sommaire" aria-label="Parties du portfolio">
+                    {% for partie in parties %}
+                        <a href="#partie-{{ partie.page.id }}">
+                            <span class="ev-num">{{ '%02d'|format(loop.index) }}</span>
+                            {{ partie.page.intitule|default('Partie sans titre') }}
+                        </a>
+                    {% endfor %}
+                    {% if portfolio.cv %}<a href="#cv">CV</a>{% endif %}
+                </nav>
+
+                {% if portfolio.description %}
+                    <div class="ev-chapeau">{{ portfolio.description|default('')|sanitize_html('texte_etudiant') }}</div>
+                {% endif %}
+
+                {% for partie in parties %}
+                    <section class="ev-partie" id="partie-{{ partie.page.id }}">
+                        <header class="ev-partie__tete">
+                            <span class="ev-num">{{ '%02d'|format(loop.index) }}</span>
+                            <div>
+                                <h2>{{ partie.page.intitule|default('Partie sans titre') }}</h2>
+                                {% if partie.page.description %}<p>{{ partie.page.description }}</p>{% endif %}
+                            </div>
+                        </header>
+
+                        {% for trace in partie.traces %}
+                            {{ include('evaluation/_trace.html.twig', {trace: trace}) }}
                         {% else %}
-                            <li><span>Dernière modification :</span> {{ evaluation.dateModification|date('d/m/Y H:i') }}</li>
-                        {% endif %}
-                    </ul>
-                </div>
+                            <p class="ev-vide">Aucune trace dans cette partie.</p>
+                        {% endfor %}
+                    </section>
+                {% else %}
+                    <p class="ev-vide">Ce portfolio ne contient aucune partie.</p>
+                {% endfor %}
 
-                {% if peutEvaluer %}
-                    <a href="{{ path('app_evaluation_edit', {id: evaluation.id}) }}" class="btn btn-primary">
-                        Modifier le brouillon
-                    </a>
+                {% if portfolio.cv %}
+                    {{ include('evaluation/_cv.html.twig', {cv: portfolio.cv}) }}
                 {% endif %}
             </div>
 
-            {% include 'evaluation/_grille_lecture.html.twig' with {
-                evaluation: evaluation,
-                donnees: donnees
-            } %}
-
-            <div class="mt-4">
-                {% if estEtudiant %}
-                    <a href="{{ path('app_evaluation_etudiant_index') }}" class="btn btn-secondary">
-                        <i class="fa-solid fa-arrow-left me-1" aria-hidden="true"></i> Retour à mes évaluations
-                    </a>
-                {% elseif evaluation.portfolio %}
-                    <a href="{{ path('app_evaluation_portfolio_index', {id: evaluation.portfolio.id}) }}" class="btn btn-secondary">
-                        <i class="fa-solid fa-arrow-left me-1" aria-hidden="true"></i> Retour aux évaluations du portfolio
-                    </a>
-                {% endif %}
-            </div>
-        </section>
+            {{ component('PortfolioEvaluationComponent', {portfolioId: portfolio.id}) }}
+        </div>
     </div>
 {% endblock %}

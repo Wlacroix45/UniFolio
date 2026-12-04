@@ -4,7 +4,7 @@ namespace App\Service;
 
 use App\Entity\Evaluation;
 use App\Entity\GrilleNiveau;
-use App\Enum\EvaluationStatutEnum;
+use App\Enum\EvaluationGrilleStatutEnum;
 
 class EvaluationSnapshotService
 {
@@ -28,7 +28,7 @@ class EvaluationSnapshotService
         $snapshot['dateValidation'] = $now->format(\DateTimeInterface::ATOM);
 
         $evaluation->setSnapshotGrille($snapshot);
-        $evaluation->setStatut(EvaluationStatutEnum::VALIDEE);
+        $evaluation->setStatut(EvaluationGrilleStatutEnum::VALIDEE);
         $evaluation->setDateValidation($now);
         $evaluation->touch();
     }

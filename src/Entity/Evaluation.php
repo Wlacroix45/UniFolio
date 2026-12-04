@@ -2,7 +2,7 @@
 
 namespace App\Entity;
 
-use App\Enum\EvaluationStatutEnum;
+use App\Enum\EvaluationGrilleStatutEnum;
 use App\Repository\EvaluationRepository;
 use Doctrine\DBAL\Types\Types;
 use Doctrine\ORM\Mapping as ORM;
@@ -35,8 +35,8 @@ class Evaluation
     #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
     private ?GrilleEvaluation $grilleEvaluation = null;
 
-    #[ORM\Column(enumType: EvaluationStatutEnum::class)]
-    private EvaluationStatutEnum $statut = EvaluationStatutEnum::EN_COURS;
+    #[ORM\Column(enumType: EvaluationGrilleStatutEnum::class)]
+    private EvaluationGrilleStatutEnum $statut = EvaluationGrilleStatutEnum::EN_COURS;
 
     #[ORM\Column(type: Types::TEXT, nullable: true)]
     private ?string $commentaireGeneral = null;
@@ -139,12 +139,12 @@ class Evaluation
         return $this;
     }
 
-    public function getStatut(): EvaluationStatutEnum
+    public function getStatut(): EvaluationGrilleStatutEnum
     {
         return $this->statut;
     }
 
-    public function setStatut(EvaluationStatutEnum $statut): static
+    public function setStatut(EvaluationGrilleStatutEnum $statut): static
     {
         $this->statut = $statut;
 
@@ -153,7 +153,7 @@ class Evaluation
 
     public function isValidee(): bool
     {
-        return $this->statut === EvaluationStatutEnum::VALIDEE;
+        return $this->statut === EvaluationGrilleStatutEnum::VALIDEE;
     }
 
     public function getCommentaireGeneral(): ?string
