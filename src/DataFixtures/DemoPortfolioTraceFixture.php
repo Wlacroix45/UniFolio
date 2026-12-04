@@ -21,8 +21,6 @@ use Doctrine\Persistence\ObjectManager;
 
 /**
  * Jeu de test pour visualiser les pages "Portfolios" et "Traces".
- * Chargement : php bin/console doctrine:fixtures:load --append --group=demo
- * Nécessite que les fixtures de base (UsersFixture...) soient déjà chargées.
  */
 class DemoPortfolioTraceFixture extends Fixture implements FixtureGroupInterface
 {
@@ -53,7 +51,6 @@ class DemoPortfolioTraceFixture extends Fixture implements FixtureGroupInterface
         $enseignant = $this->enseignantRepository->findOneBy(['username' => 'enseignant']);
         $niveaux = $this->apcNiveauRepository->findBy([], null, 4);
 
-        // --- Traces ---
         $defs = [
             ['TraceTypeLien', 'Dépôt GitHub SAE 3.01', 'Code source du projet UniFolio.', ['https://github.com/example/unifolio', 'https://example.org/doc'], 'Lien vers le dépôt', 'Développement'],
             ['TraceTypeImage', 'Maquette Figma', 'Maquettes haute fidélité du dashboard.', ['/files_directory/banniere.jpg'], 'Écran principal', 'Conception'],
@@ -82,7 +79,6 @@ class DemoPortfolioTraceFixture extends Fixture implements FixtureGroupInterface
             $manager->persist($t);
             $traces[] = $t;
 
-            // Validations d'exemple (états variés) si des niveaux existent
             if ($niveaux && $enseignant) {
                 $v = (new Validation())
                     ->setTrace($t)
@@ -96,8 +92,6 @@ class DemoPortfolioTraceFixture extends Fixture implements FixtureGroupInterface
         return $traces;
         };
 
-        // --- Portfolios ---
-        // [intitulé, description, optSearch, états de validation des 6 traces, statut]
         $portfolios = [
             ['[DEMO] Portfolio BUT3 - Développement', 'Mon parcours de développeur web.', true, [0, 0, 0, 0, 0, 0], 'a_evaluer'],
             ['[DEMO] Portfolio Stage', "Synthèse de mon stage de fin d'études.", false, [0, 1, 2, 0, 3, 0], 'en_cours'],
@@ -115,18 +109,10 @@ class DemoPortfolioTraceFixture extends Fixture implements FixtureGroupInterface
                 ->setEtudiant($etudiant)
                 ->setDateCreation(new \DateTime('-' . (20 - $p * 5) . ' days'))
                 ->setDateModification(new \DateTime('-' . (10 - $p * 3) . ' days'));
-            // Requis par le dashboard : le portfolio doit être de l'année du semestre de l'étudiant
             $portfolio->setAnnee($annee);
-            if ($statut === 'en_cours') {
-                $portfolio->setDateBrouillonEvaluation(new \DateTimeImmutable('-1 day'));
-            } elseif ($statut === 'evalue') {
-                $portfolio->setDateValidationEvaluation(new \DateTimeImmutable('-1 day'));
-                $portfolio->setValidateurEvaluation($enseignant);
-            }
             $manager->persist($portfolio);
             $traces = $makeTraces($etats);
 
-            // 2 pages par portfolio, avec 3 traces chacune
             for ($n = 1; $n <= 2; $n++) {
                 $page = new Page();
                 $page->setIntitule("Page $n - " . ($n === 1 ? 'Projets' : 'Compétences'))

@@ -8,10 +8,9 @@ use App\Entity\Page;
 use App\Entity\Portfolio;
 use App\Entity\Trace;
 use App\Entity\Validation;
+use App\Enum\EvaluationStatutEnum;
 use App\Service\EvaluationPortfolio;
-use Doctrine\ORM\EntityManagerInterface;
 use PHPUnit\Framework\TestCase;
-use Symfony\Contracts\EventDispatcher\EventDispatcherInterface;
 
 class EvaluationPortfolioTest extends TestCase
 {
@@ -19,19 +18,16 @@ class EvaluationPortfolioTest extends TestCase
 
     protected function setUp(): void
     {
-        $this->service = new EvaluationPortfolio(
-            $this->createStub(EntityManagerInterface::class),
-            $this->createStub(EventDispatcherInterface::class)
-        );
+        $this->service = new EvaluationPortfolio();
     }
 
     /** @return array{Portfolio, Validation, Validation} */
-    private function creerPortfolio(): array
+    private function creerPortfolio(int $etat1 = 0, int $etat2 = 0): array
     {
         $trace = new Trace();
         $validations = [];
-        foreach ([11, 12] as $id) {
-            $validation = (new Validation())->setEtat(0);
+        foreach ([11 => $etat1, 12 => $etat2] as $id => $etat) {
+            $validation = (new Validation())->setEtat($etat);
             (new \ReflectionProperty(Validation::class, 'id'))->setValue($validation, $id);
             $trace->addValidation($validation);
             $validations[] = $validation;
@@ -42,54 +38,29 @@ class EvaluationPortfolioTest extends TestCase
         return [$portfolio, ...$validations];
     }
 
-    public function testLeBrouillonNeValidePas(): void
+    public function testAucuneValidationEvalueeEstAEvaluer(): void
     {
-        [$portfolio, $premiere] = $this->creerPortfolio();
+        [$portfolio] = $this->creerPortfolio(0, 0);
 
-        $this->service->enregistrer($portfolio, [11 => '3'], null);
-
-        $this->assertSame(3, $premiere->isEtat());
-        $this->assertNotNull($portfolio->getDateBrouillonEvaluation());
-        $this->assertFalse($portfolio->isEvaluationValidee());
+        $this->assertSame(EvaluationStatutEnum::A_EVALUER, $this->service->getStatut($portfolio));
     }
 
-    public function testUneGrilleIncompleteNePeutPasEtreValidee(): void
+    public function testUneEvaluationPartielleEstEnCours(): void
     {
-        [$portfolio, $premiere] = $this->creerPortfolio();
+        [$portfolio] = $this->creerPortfolio(3, 0);
 
-        try {
-            $this->service->valider($portfolio, [11 => 3], null);
-            $this->fail('La validation aurait dû être refusée.');
-        } catch (\DomainException) {
-        }
-
-        $this->assertSame(0, $premiere->isEtat(), 'Rien ne doit être modifié.');
-        $this->assertFalse($portfolio->isEvaluationValidee());
+        $this->assertSame(EvaluationStatutEnum::EN_COURS, $this->service->getStatut($portfolio));
     }
 
-    public function testUneEvaluationValideeEstVerrouillee(): void
+    public function testToutesLesValidationsEvalueesEstEvalue(): void
     {
-        [$portfolio] = $this->creerPortfolio();
-        $this->service->valider($portfolio, [11 => 3, 12 => 2], null);
-        $this->assertTrue($portfolio->isEvaluationValidee());
+        [$portfolio] = $this->creerPortfolio(3, 2);
 
-        $this->expectException(\DomainException::class);
-        $this->service->enregistrer($portfolio, [11 => 1], null);
+        $this->assertSame(EvaluationStatutEnum::EVALUE, $this->service->getStatut($portfolio));
     }
 
-    public function testUneLigneEtrangereAuPortfolioEstRefusee(): void
+    public function testUnPortfolioSansCompetenceEstAEvaluer(): void
     {
-        [$portfolio] = $this->creerPortfolio();
-
-        $this->expectException(\DomainException::class);
-        $this->service->enregistrer($portfolio, [999 => 3], null);
-    }
-
-    public function testUnNiveauInconnuEstRefuse(): void
-    {
-        [$portfolio] = $this->creerPortfolio();
-
-        $this->expectException(\DomainException::class);
-        $this->service->enregistrer($portfolio, [11 => 7], null);
+        $this->assertSame(EvaluationStatutEnum::A_EVALUER, $this->service->getStatut(new Portfolio()));
     }
 }

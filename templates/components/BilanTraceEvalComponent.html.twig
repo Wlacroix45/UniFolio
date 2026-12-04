@@ -83,7 +83,7 @@
                                                        </span> •
                         {{ validation.apcNiveau.libelle }}
                     </div>
-                    <fieldset{% if not is_granted('DEPARTEMENT_EVALUATE', this.trace) or this.verrouillee %} disabled{% endif %}>
+                    <fieldset{% if not is_granted('DEPARTEMENT_EVALUATE', this.trace) %} disabled{% endif %}>
                         <div>
                             <div class="form-check">
                                 {% if validation.etat == 1 %}
@@ -192,7 +192,6 @@
                             </div>
 
 
-                            <!-- Affichage des réponses du commentaire -->
                             {% for response in this.trace.commentaires %}
                                 {% if response.commentaireParent == commentaire.id %}
                                     <div style="padding: 10px 25px; border-top: solid 1px lightgrey; background-color: #21252908">
