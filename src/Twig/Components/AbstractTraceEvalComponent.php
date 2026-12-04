@@ -1,6 +1,5 @@
 <?php
 
-
 namespace App\Twig\Components;
 
 use App\Controller\BaseController;

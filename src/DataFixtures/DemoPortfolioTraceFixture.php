@@ -19,9 +19,6 @@ use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Bundle\FixturesBundle\FixtureGroupInterface;
 use Doctrine\Persistence\ObjectManager;
 
-/**
- * Jeu de test pour visualiser les pages "Portfolios" et "Traces".
- */
 class DemoPortfolioTraceFixture extends Fixture implements FixtureGroupInterface
 {
     public function __construct(
@@ -61,10 +58,10 @@ class DemoPortfolioTraceFixture extends Fixture implements FixtureGroupInterface
         ];
 
         $makeTraces = function (array $etats) use ($defs, $biblio, $enseignant, $niveaux, $manager): array {
-        $traces = [];
-        foreach ($defs as $i => [$type, $titre, $desc, $contenu, $legende, $contexte]) {
-            $t = new Trace();
-            $t->setBibliotheque($biblio)
+            $traces = [];
+            foreach ($defs as $i => [$type, $titre, $desc, $contenu, $legende, $contexte]) {
+                $t = new Trace();
+                $t->setBibliotheque($biblio)
                 ->setTypeTrace($type)
                 ->setTitre('[DEMO] ' . $titre)
                 ->setDescription($desc)
@@ -74,22 +71,22 @@ class DemoPortfolioTraceFixture extends Fixture implements FixtureGroupInterface
                 ->setOrdre($i + 1)
                 ->setDateCreation(new \DateTimeImmutable('-' . (30 - $i * 4) . ' days'))
                 ->setDateRealisation(new \DateTime('-' . (35 - $i * 4) . ' days'));
-            $t->setConceptionIa(ConceptionIaEnum::AUCUN);
-            $t->setRealisationIa(RealisationIaEnum::PEU);
-            $manager->persist($t);
-            $traces[] = $t;
+                $t->setConceptionIa(ConceptionIaEnum::AUCUN);
+                $t->setRealisationIa(RealisationIaEnum::PEU);
+                $manager->persist($t);
+                $traces[] = $t;
 
-            if ($niveaux && $enseignant) {
-                $v = (new Validation())
+                if ($niveaux && $enseignant) {
+                    $v = (new Validation())
                     ->setTrace($t)
                     ->setEnseignant($enseignant)
                     ->setApcNiveau($niveaux[$i % count($niveaux)])
                     ->setEtat($etats[$i])
                     ->setDateCreation(new \DateTime());
-                $manager->persist($v);
+                    $manager->persist($v);
+                }
             }
-        }
-        return $traces;
+            return $traces;
         };
 
         $portfolios = [

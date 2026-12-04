@@ -21,7 +21,6 @@ use Symfony\UX\LiveComponent\Attribute\PostHydrate;
 use Symfony\UX\LiveComponent\DefaultActionTrait;
 use Symfony\UX\TwigComponent\Attribute\PostMount;
 
-
 #[AsLiveComponent('PortfolioEvaluationComponent')]
 final class PortfolioEvaluationComponent extends BaseController
 {

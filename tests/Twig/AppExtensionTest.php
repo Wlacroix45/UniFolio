@@ -10,8 +10,7 @@ class AppExtensionTest extends KernelTestCase
 {
     private function nettoyer(string $html): string
     {
-        /** @var Environment $twig */
-        $twig = static::getContainer()->get('twig');
+        $twig = static::getContainer()->get(Environment::class);
 
         return $twig->createTemplate("{{ html|sanitize_html('texte_etudiant') }}")->render(['html' => $html]);
     }
