@@ -9,8 +9,8 @@ namespace App\Repository;
 
 use App\Entity\ApcNiveau;
 use App\Entity\Departement;
-use App\Form\TemplateSectionType;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -28,12 +28,24 @@ class ApcNiveauRepository extends ServiceEntityRepository
         parent::__construct($registry, ApcNiveau::class);
     }
 
+    public function createDepartementQueryBuilder(Departement $departement): QueryBuilder
+    {
+        return $this->createQueryBuilder('n')
+            ->leftJoin('n.competences', 'c')->addSelect('c')
+            ->leftJoin('c.referentiel', 'r')->addSelect('r')
+            ->andWhere('r.departement = :departement')
+            ->setParameter('departement', $departement)
+            ->orderBy('r.annee_publication', 'DESC')
+            ->addOrderBy('c.libelle', 'ASC')
+            ->addOrderBy('n.ordre', 'ASC');
+    }
+
     /**
      * @return ApcNiveau[]
      */
     public function findByDepartement(Departement $departement): array
     {
-        return TemplateSectionType::createNiveauQueryBuilder($this, $departement)
+        return $this->createDepartementQueryBuilder($departement)
             ->getQuery()
             ->getResult();
     }

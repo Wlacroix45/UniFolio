@@ -121,7 +121,12 @@ class PortfolioProcessController extends BaseController
 
                 case 'deleteBanniere':
                     $banniere = $portfolio->getBanniere();
-                    if (null !== $banniere && self::DEFAULT_BANNIERE !== $banniere) {
+                    if (
+                        null !== $banniere
+                        && '' !== $banniere
+                        && self::DEFAULT_BANNIERE !== $banniere
+                        && 'banniere.jpg' !== basename($banniere)
+                    ) {
                         $filePath = $this->filesDirectory . '/' . basename($banniere);
                         if (is_file($filePath)) {
                             unlink($filePath);

@@ -20,6 +20,9 @@ class PortfolioTemplateSnapshotService
 
     /**
      * Génère un portfolio guidé figé (snapshot) pour un étudiant à partir d'un modèle publié.
+     *
+     * @throws \DomainException Si le modèle n'est pas publié, ne contient aucune section,
+     *                          ou si le département du modèle et celui de l'étudiant ne concordent pas.
      */
     public function createSnapshot(
         PortfolioTemplate $template,
@@ -42,9 +45,9 @@ class PortfolioTemplateSnapshotService
         $templateDepartement = $template->getDepartement();
         $etudiantDepartement = $etudiant->getSemestre()?->getAnnee()?->getDiplome()?->getDepartement();
         if (
-            null !== $templateDepartement
-            && null !== $etudiantDepartement
-            && !$this->isSameDepartement($templateDepartement, $etudiantDepartement)
+            null === $templateDepartement
+            || null === $etudiantDepartement
+            || !$this->isSameDepartement($templateDepartement, $etudiantDepartement)
         ) {
             throw new \DomainException(
                 'Ce modèle de portfolio n\'appartient pas au département de l\'étudiant.'

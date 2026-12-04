@@ -763,4 +763,142 @@ class PortfolioTemplateControllerTest extends WebTestCase
         $client->request('POST', '/enseignant/modeles-portfolio/22/supprimer', ['_token' => 'x']);
         $this->assertResponseStatusCodeSame(403);
     }
+
+    public function testAnonymousUserRedirectedToLogin(): void
+    {
+        $client = static::createClient();
+        $client->request('GET', '/enseignant/modeles-portfolio');
+
+        $this->assertResponseRedirects('/login');
+    }
+
+    public function testEditHappyPathNormalizesOrdersFlushesAndRedirects(): void
+    {
+        $client = static::createClient();
+        $editor = $this->createTeacherUser($this->deptInfo, DepartementRoleEnum::EDITEUR);
+        $draft = $this->createTemplate(40, $this->deptInfo, PortfolioTemplateStatusEnum::BROUILLON);
+
+        $repo = $this->createStub(PortfolioTemplateRepository::class);
+        $repo->method('findOneWithDetails')->willReturn($draft);
+
+        $usersRepo = $this->createStub(UsersRepository::class);
+        $usersRepo->method('find')->willReturn($editor);
+
+        $em = $this->createConfiguredEntityManagerMock($usersRepo);
+        $em->expects($this->once())->method('flush');
+
+        $this->setupContainerAndLogin($client, $editor, $this->deptInfo, $repo, $em, $usersRepo);
+
+        $crawler = $client->request('GET', '/enseignant/modeles-portfolio/40/modifier');
+        $this->assertResponseIsSuccessful();
+        $csrfToken = (string) $crawler->filter('input[name="portfolio_template[_token]"]')->attr('value');
+
+        $client->request('POST', '/enseignant/modeles-portfolio/40/modifier', [
+            'portfolio_template' => [
+                'nom' => 'Modèle modifié',
+                'description' => 'Nouvelle description',
+                'sections' => [
+                    [
+                        'ordre' => '5',
+                        'titre' => 'Seconde section',
+                        'consigne' => 'Consigne B',
+                    ],
+                    [
+                        'ordre' => '2',
+                        'titre' => 'Première section',
+                        'consigne' => 'Consigne A',
+                    ],
+                ],
+                '_token' => $csrfToken,
+            ],
+        ]);
+
+        $this->assertResponseRedirects('/enseignant/modeles-portfolio/40');
+        $this->assertSame('Modèle modifié', $draft->getNom());
+        $this->assertSame('Nouvelle description', $draft->getDescription());
+
+        $orderedSections = $draft->getOrderedSections();
+        $this->assertCount(2, $orderedSections);
+        $this->assertSame(1, $orderedSections[0]->getOrdre());
+        $this->assertSame('Première section', $orderedSections[0]->getTitre());
+        $this->assertSame(2, $orderedSections[1]->getOrdre());
+        $this->assertSame('Seconde section', $orderedSections[1]->getTitre());
+
+        $showCrawler = $client->followRedirect();
+        $this->assertStringContainsString(
+            'Le modèle de portfolio a été mis à jour.',
+            $showCrawler->filter('.alert-success')->text()
+        );
+    }
+
+    public function testNotFoundReturns404OnAllSingleTemplateRoutes(): void
+    {
+        $client = static::createClient();
+        $editor = $this->createTeacherUser($this->deptInfo, DepartementRoleEnum::EDITEUR);
+
+        $repo = $this->createStub(PortfolioTemplateRepository::class);
+        $repo->method('findOneWithDetails')->willReturn(null);
+        $repo->method('find')->willReturn(null);
+
+        $this->setupContainerAndLogin($client, $editor, $this->deptInfo, $repo);
+
+        $client->request('GET', '/enseignant/modeles-portfolio/999');
+        $this->assertResponseStatusCodeSame(404);
+
+        $client->request('GET', '/enseignant/modeles-portfolio/999/modifier');
+        $this->assertResponseStatusCodeSame(404);
+
+        $client->request('POST', '/enseignant/modeles-portfolio/999/publier', ['_token' => 'x']);
+        $this->assertResponseStatusCodeSame(404);
+
+        $client->request('POST', '/enseignant/modeles-portfolio/999/archiver', ['_token' => 'x']);
+        $this->assertResponseStatusCodeSame(404);
+
+        $client->request('POST', '/enseignant/modeles-portfolio/999/supprimer', ['_token' => 'x']);
+        $this->assertResponseStatusCodeSame(404);
+    }
+
+    public function testAdminWithoutDepartementOnIndexAndPublishEmptyDraftRedirectsWithDanger(): void
+    {
+        $client = static::createClient();
+        $admin = (new Users())
+            ->setUsername('admin_nodept')
+            ->setEmail('admin_nodept@univ.fr')
+            ->setRoles(['ROLE_ADMIN'])
+            ->setIsVerified(true);
+        (new \ReflectionProperty(Users::class, 'id'))->setValue($admin, 900);
+
+        $emptyDraft = $this->createTemplate(41, $this->deptInfo, PortfolioTemplateStatusEnum::BROUILLON, false);
+
+        $repo = $this->createStub(PortfolioTemplateRepository::class);
+        $repo->method('findOneWithDetails')->willReturn($emptyDraft);
+        $repo->method('find')->willReturn($emptyDraft);
+
+        $usersRepo = $this->createStub(UsersRepository::class);
+        $usersRepo->method('find')->willReturn($admin);
+
+        $em = $this->createConfiguredEntityManagerMock($usersRepo);
+        $em->expects($this->never())->method('flush');
+
+        $this->setupContainerAndLogin($client, $admin, null, $repo, $em, $usersRepo);
+
+        // 1. ROLE_ADMIN sans département actif -> 200 + alerte danger
+        $crawler = $client->request('GET', '/enseignant/modeles-portfolio');
+        $this->assertResponseIsSuccessful();
+        $this->assertStringContainsString(
+            'Aucun département actif trouvé pour afficher les modèles.',
+            $crawler->filter('.alert-danger')->text()
+        );
+
+        // 2. Publication d'un brouillon vide avec CSRF valide -> redirection + flash danger, sans flush
+        $publishToken = $this->generateCsrfToken($client, 'publish_template_41');
+        $client->request('POST', '/enseignant/modeles-portfolio/41/publier', ['_token' => $publishToken]);
+        $this->assertResponseRedirects('/enseignant/modeles-portfolio/41');
+
+        $showCrawler = $client->followRedirect();
+        $this->assertStringContainsString(
+            'Un modèle doit contenir au moins une section avant d\'être publié.',
+            $showCrawler->filter('.alert-danger')->text()
+        );
+    }
 }

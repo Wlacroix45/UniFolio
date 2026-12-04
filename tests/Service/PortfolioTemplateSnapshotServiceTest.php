@@ -19,6 +19,19 @@ use PHPUnit\Framework\TestCase;
 
 class PortfolioTemplateSnapshotServiceTest extends TestCase
 {
+    private function createStudentInDepartement(Departement $departement, ?Annee $annee = null): Etudiant
+    {
+        $diplome = (new Diplome())->setId(10)->setLibelle('BUT ' . ($departement->getLibelle() ?? ''));
+        $diplome->setDepartement($departement);
+        $studentAnnee = $annee ?? (new Annee())->setId(20)->setLibelle('BUT1');
+        $studentAnnee->setDiplome($diplome);
+        $semestre = (new Semestre())->setAnnee($studentAnnee);
+        $etudiant = new Etudiant();
+        $etudiant->setSemestre($semestre);
+
+        return $etudiant;
+    }
+
     public function testCreateSnapshotRejectsDraftTemplate(): void
     {
         $em = $this->createMock(EntityManagerInterface::class);
@@ -92,6 +105,44 @@ class PortfolioTemplateSnapshotServiceTest extends TestCase
         $service->createSnapshot($template, $etudiantGea);
     }
 
+    public function testCreateSnapshotRejectsStudentWithoutDepartement(): void
+    {
+        $em = $this->createMock(EntityManagerInterface::class);
+        $em->expects($this->never())->method('persist');
+        $em->expects($this->never())->method('flush');
+
+        $deptInfo = (new Departement())->setId(1)->setLibelle('INFO');
+        $template = (new PortfolioTemplate())
+            ->setNom('Modèle INFO')
+            ->setDepartement($deptInfo);
+        $template->addSection((new TemplateSection())->setOrdre(1)->setTitre('Intro'));
+        $template->publish();
+
+        $service = new PortfolioTemplateSnapshotService($em);
+
+        $this->expectException(\DomainException::class);
+        $service->createSnapshot($template, new Etudiant());
+    }
+
+    public function testCreateSnapshotRejectsTemplateWithoutDepartement(): void
+    {
+        $em = $this->createMock(EntityManagerInterface::class);
+        $em->expects($this->never())->method('persist');
+        $em->expects($this->never())->method('flush');
+
+        $deptInfo = (new Departement())->setId(1)->setLibelle('INFO');
+        $etudiant = $this->createStudentInDepartement($deptInfo);
+
+        $template = (new PortfolioTemplate())->setNom('Modèle sans département');
+        $template->addSection((new TemplateSection())->setOrdre(1)->setTitre('Intro'));
+        $template->publish();
+
+        $service = new PortfolioTemplateSnapshotService($em);
+
+        $this->expectException(\DomainException::class);
+        $service->createSnapshot($template, $etudiant);
+    }
+
     public function testCreateSnapshotCopiesTemplateAndSections(): void
     {
         $em = $this->createMock(EntityManagerInterface::class);
@@ -132,7 +183,7 @@ class PortfolioTemplateSnapshotServiceTest extends TestCase
         $template->addSection($sec1);
         $template->publish();
 
-        $etudiant = new Etudiant();
+        $etudiant = $this->createStudentInDepartement($departement, $annee);
         $portfolio = $service->createSnapshot($template, $etudiant);
 
         $this->assertTrue($portfolio->isGuided());
@@ -201,11 +252,14 @@ class PortfolioTemplateSnapshotServiceTest extends TestCase
         $em->expects($this->never())->method('flush');
 
         $service = new PortfolioTemplateSnapshotService($em);
-        $template = (new PortfolioTemplate())->setNom('Modèle sans flush');
+        $departement = (new Departement())->setId(1)->setLibelle('INFO');
+        $template = (new PortfolioTemplate())
+            ->setNom('Modèle sans flush')
+            ->setDepartement($departement);
         $template->addSection((new TemplateSection())->setOrdre(1)->setTitre('Section 1'));
         $template->publish();
 
-        $portfolio = $service->createSnapshot($template, new Etudiant(), false);
+        $portfolio = $service->createSnapshot($template, $this->createStudentInDepartement($departement), false);
         $this->assertTrue($portfolio->isGuided());
     }
 
@@ -213,17 +267,19 @@ class PortfolioTemplateSnapshotServiceTest extends TestCase
     {
         $em = $this->createStub(EntityManagerInterface::class);
         $service = new PortfolioTemplateSnapshotService($em);
+        $departement = (new Departement())->setId(1)->setLibelle('INFO');
 
         $template = (new PortfolioTemplate())
             ->setNom('Portfolio de stage BUT2')
-            ->setDescription('Consigne globale du stage');
+            ->setDescription('Consigne globale du stage')
+            ->setDepartement($departement);
 
         $sec1 = (new TemplateSection())->setOrdre(1)->setTitre('Analyse réflexive 1')->setConsigne('Consigne 1');
         $sec2 = (new TemplateSection())->setOrdre(2)->setTitre('Bilan final')->setConsigne('Consigne 2');
         $template->addSection($sec1)->addSection($sec2);
         $template->publish();
 
-        $portfolio = $service->createSnapshot($template, new Etudiant());
+        $portfolio = $service->createSnapshot($template, $this->createStudentInDepartement($departement));
         $ordrePages = $portfolio->getOrdrePages()->toArray();
 
         // Modifications et archivage après génération du snapshot

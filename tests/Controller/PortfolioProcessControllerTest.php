@@ -342,4 +342,40 @@ class PortfolioProcessControllerTest extends WebTestCase
         $this->assertResponseRedirects();
         $this->assertStringContainsString('step=portfolio', (string) $client->getResponse()->headers->get('Location'));
     }
+
+    public function testDeleteBanniereNeSupprimePasBanniereParDefautLegacy(): void
+    {
+        $user = $this->createStudentUser();
+        $portfolio = $this->createPortfolio($user->getEtudiant());
+        $portfolio->setBanniere('/upload/files/banniere.jpg');
+
+        $portfolioRepo = $this->createMock(PortfolioRepository::class);
+        $portfolioRepo->method('findOneBy')->willReturn($portfolio);
+        $portfolioRepo->method('findBy')->willReturn([]);
+        $portfolioRepo->expects($this->once())->method('save')->with($portfolio, true);
+
+        $client = $this->setupStudentClient($portfolioRepo);
+        $this->assertNotNull($this->filesDirectory);
+
+        if (!is_dir($this->filesDirectory)) {
+            mkdir($this->filesDirectory, 0777, true);
+        }
+
+        $defaultBannerPath = $this->filesDirectory . '/banniere.jpg';
+        $createdTempDefaultBanner = false;
+        if (!is_file($defaultBannerPath)) {
+            file_put_contents($defaultBannerPath, 'default-banner');
+            $this->uploadedFiles[] = $defaultBannerPath;
+            $createdTempDefaultBanner = true;
+        }
+
+        $client->request('GET', '/etudiant/portfolio/process/step/' . self::PORTFOLIO_ID . '?step=deleteBanniere');
+
+        $this->assertResponseRedirects();
+        $this->assertSame('/files_directory/banniere.jpg', $portfolio->getBanniere());
+        $this->assertFileExists($defaultBannerPath);
+        if ($createdTempDefaultBanner) {
+            $this->assertStringEqualsFile($defaultBannerPath, 'default-banner');
+        }
+    }
 }

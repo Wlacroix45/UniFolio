@@ -5,7 +5,7 @@ namespace App\Form;
 use App\Entity\ApcNiveau;
 use App\Entity\Departement;
 use App\Entity\TemplateSection;
-use Doctrine\ORM\EntityRepository;
+use App\Repository\ApcNiveauRepository;
 use Doctrine\ORM\QueryBuilder;
 use Symfony\Bridge\Doctrine\Form\Type\EntityType;
 use Symfony\Component\Form\AbstractType;
@@ -40,8 +40,8 @@ class TemplateSectionType extends AbstractType
         if (null !== $niveauxChoices) {
             $competencesOptions['choices'] = $niveauxChoices;
         } else {
-            $competencesOptions['query_builder'] = static fn (EntityRepository $er): QueryBuilder =>
-                self::createNiveauQueryBuilder($er, $departement);
+            $competencesOptions['query_builder'] = static fn (ApcNiveauRepository $er): QueryBuilder =>
+                $er->createDepartementQueryBuilder($departement);
         }
 
         $builder
@@ -113,20 +113,6 @@ class TemplateSectionType extends AbstractType
         return null !== $anneePub
             ? sprintf('%s (%s - %d)', $competenceLabel, $refLabel, $anneePub)
             : sprintf('%s (%s)', $competenceLabel, $refLabel);
-    }
-
-    public static function createNiveauQueryBuilder(
-        EntityRepository $er,
-        Departement $departement
-    ): QueryBuilder {
-        return $er->createQueryBuilder('n')
-            ->leftJoin('n.competences', 'c')->addSelect('c')
-            ->leftJoin('c.referentiel', 'r')->addSelect('r')
-            ->andWhere('r.departement = :departement')
-            ->setParameter('departement', $departement)
-            ->orderBy('r.annee_publication', 'DESC')
-            ->addOrderBy('c.libelle', 'ASC')
-            ->addOrderBy('n.ordre', 'ASC');
     }
 
     public function configureOptions(OptionsResolver $resolver): void
