@@ -73,6 +73,15 @@ class Portfolio
 
     #[ORM\Column(length: 255, nullable: true)]
     private ?string $snapshotTemplateNom = null;
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $dateBrouillonEvaluation = null;
+
+    #[ORM\Column(type: Types::DATETIME_IMMUTABLE, nullable: true)]
+    private ?\DateTimeImmutable $dateValidationEvaluation = null;
+
+    #[ORM\ManyToOne]
+    #[ORM\JoinColumn(nullable: true, onDelete: 'SET NULL')]
+    private ?Enseignant $validateurEvaluation = null;
 
     public function __construct()
     {
@@ -307,6 +316,14 @@ class Portfolio
     public function setPortfolioTemplate(?PortfolioTemplate $portfolioTemplate): static
     {
         $this->portfolioTemplate = $portfolioTemplate;
+    public function getDateBrouillonEvaluation(): ?\DateTimeImmutable
+    {
+        return $this->dateBrouillonEvaluation;
+    }
+
+    public function setDateBrouillonEvaluation(?\DateTimeImmutable $date): static
+    {
+        $this->dateBrouillonEvaluation = $date;
 
         return $this;
     }
@@ -319,6 +336,14 @@ class Portfolio
     public function setApcReferentiel(?ApcReferentiel $apcReferentiel): static
     {
         $this->apcReferentiel = $apcReferentiel;
+    public function getDateValidationEvaluation(): ?\DateTimeImmutable
+    {
+        return $this->dateValidationEvaluation;
+    }
+
+    public function setDateValidationEvaluation(?\DateTimeImmutable $date): static
+    {
+        $this->dateValidationEvaluation = $date;
 
         return $this;
     }
@@ -331,6 +356,14 @@ class Portfolio
     public function setIsGuided(bool $isGuided): static
     {
         $this->isGuided = $isGuided;
+    public function getValidateurEvaluation(): ?Enseignant
+    {
+        return $this->validateurEvaluation;
+    }
+
+    public function setValidateurEvaluation(?Enseignant $enseignant): static
+    {
+        $this->validateurEvaluation = $enseignant;
 
         return $this;
     }
@@ -345,5 +378,8 @@ class Portfolio
         $this->snapshotTemplateNom = $snapshotTemplateNom;
 
         return $this;
+    public function isEvaluationValidee(): bool
+    {
+        return $this->dateValidationEvaluation !== null;
     }
 }
