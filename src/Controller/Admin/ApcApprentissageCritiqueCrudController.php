@@ -3,6 +3,7 @@
 namespace App\Controller\Admin;
 
 use App\Controller\Admin\Trait\DupliquerTrait;
+use App\Controller\Admin\Trait\VerrouOrebutTrait;
 use App\Entity\ApcApprentissageCritique;
 use EasyCorp\Bundle\EasyAdminBundle\Controller\AbstractCrudController;
 use EasyCorp\Bundle\EasyAdminBundle\Field\AssociationField;
@@ -12,7 +13,8 @@ use EasyCorp\Bundle\EasyAdminBundle\Field\TextField;
 
 class ApcApprentissageCritiqueCrudController extends AbstractCrudController
 {
-    use DUpliquerTrait;
+    use DupliquerTrait;
+    use VerrouOrebutTrait;
 
     public static function getEntityFqcn(): string
     {
@@ -23,9 +25,9 @@ class ApcApprentissageCritiqueCrudController extends AbstractCrudController
     {
         return [
             IdField::new('id'),
-            TextEditorField::new('libelle'),
-            TextField::new('code'),
-            AssociationField::new('niveaux'),
+            $this->champNational(TextEditorField::new('libelle')),
+            $this->champNational(TextField::new('code')),
+            $this->champNational(AssociationField::new('niveaux')),
         ];
     }
 }
