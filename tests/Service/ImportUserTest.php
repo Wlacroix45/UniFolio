@@ -7,10 +7,12 @@ use App\Entity\Users;
 use App\Enum\DepartementRoleEnum;
 use App\Exception\ImportErrorType;
 use App\Exception\ImportException;
+use App\Repository\DepartementRepository;
 use App\Service\ImportUser;
 use Doctrine\DBAL\Connection;
 use Doctrine\ORM\EntityManagerInterface;
 use Doctrine\ORM\EntityRepository;
+use PHPUnit\Framework\MockObject\Stub;
 use PHPUnit\Framework\TestCase;
 use Symfony\Component\PasswordHasher\Hasher\UserPasswordHasherInterface;
 
@@ -18,7 +20,7 @@ class ImportUserTest extends TestCase
 {
     private string $csv;
     private EntityManagerInterface $em;
-    private EntityRepository $deptRepository;
+    private DepartementRepository&Stub $deptRepository;
     private ImportUser $service;
 
     protected function setUp(): void
@@ -26,7 +28,7 @@ class ImportUserTest extends TestCase
         $this->csv = tempnam(sys_get_temp_dir(), 'import_');
 
         $userRepository = $this->createStub(EntityRepository::class);
-        $this->deptRepository = $this->createStub(EntityRepository::class);
+        $this->deptRepository = $this->createStub(DepartementRepository::class);
         $connection = $this->createStub(Connection::class);
         $connection->method('isTransactionActive')->willReturn(true);
         $this->em = $this->createMock(EntityManagerInterface::class);
@@ -157,7 +159,7 @@ class ImportUserTest extends TestCase
     public function testImportEnseignantAvecColonneDepartementEtRoleDepartement(): void
     {
         $departement = (new Departement())->setLibelle('MMI');
-        $this->deptRepository->method('findOneBy')->with(['libelle' => 'MMI'])->willReturn($departement);
+        $this->deptRepository->method('findOneByIdentifiant')->with('MMI')->willReturn($departement);
 
         file_put_contents($this->csv, "nom;prenom;mail;role;departement;role_departement\nDupont;Jean;jean@x.fr;enseignant;MMI;editeur\n");
         $persisted = null;
@@ -199,8 +201,7 @@ class ImportUserTest extends TestCase
 
     public function testImportEnseignantAvecDepartementInconnuLeveException(): void
     {
-        $this->deptRepository->method('findOneBy')->willReturn(null);
-        $this->deptRepository->method('findAll')->willReturn([]);
+        $this->deptRepository->method('findOneByIdentifiant')->willReturn(null);
 
         $this->assertSame(
             ImportErrorType::DonneesInvalides,

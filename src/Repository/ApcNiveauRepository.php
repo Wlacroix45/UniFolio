@@ -1,10 +1,5 @@
 <?php
 
-/*
- * Copyright (c) 2023. | Cyndel Herolt | IUT de Troyes  - All Rights Reserved
- * @author cyndelherolt
- * @project UniFolio
- */
 namespace App\Repository;
 
 use App\Entity\ApcNiveau;
@@ -58,6 +53,7 @@ class ApcNiveauRepository extends ServiceEntityRepository
             ->join('n.competences', 'c')
             ->where('c.id = :competence')
             ->andWhere('n.ordre = :ordre')
+            ->andWhere('n.orebutSupprimeLe IS NULL')
             ->setParameter('competence', $competence)
             ->setParameter('ordre', $annee)
             ->getQuery()
@@ -71,6 +67,7 @@ class ApcNiveauRepository extends ServiceEntityRepository
             ->innerJoin('n.apcParcours', 'p')
             ->where('n.ordre = :ordre')
             ->andWhere('p.id = :parcours')
+            ->andWhere('n.orebutSupprimeLe IS NULL')
             ->setParameter('ordre', $annee->getOrdre())
             ->setParameter('parcours', $parcours->getId())
             ->getQuery()
@@ -82,6 +79,7 @@ class ApcNiveauRepository extends ServiceEntityRepository
         return $this->createQueryBuilder('n')
             ->where('n.competences = :competence')
             ->andWhere('n.ordre = :ordre')
+            ->andWhere('n.orebutSupprimeLe IS NULL')
             ->setParameter('competence', $competence)
             ->setParameter('ordre', $groupe)
             ->getQuery()

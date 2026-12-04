@@ -159,7 +159,7 @@ class PortfolioRepository extends ServiceEntityRepository
             . 'SELECT 1 FROM ' . Validation::class . ' v JOIN v.trace t JOIN t.bibliotheque b'
             . ' JOIN b.etudiant e JOIN e.semestre s JOIN s.annee a JOIN a.diplome d'
             . ' WHERE v.apcNiveau = n AND d.departement = :departement'
-            . ') ORDER BY n.libelle ASC'
+            . ') AND n.orebutSupprimeLe IS NULL ORDER BY n.libelle ASC'
         )->setParameter('departement', $departement)->getResult();
     }
 

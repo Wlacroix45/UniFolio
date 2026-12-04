@@ -1,0 +1,51 @@
+name: unifolio-prod
+
+services:
+  db:
+    image: mysql:8.0
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD:?}
+      MYSQL_DATABASE: unifolio
+      MYSQL_USER: unifolio
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD:?}
+    volumes:
+      - db_data:/var/lib/mysql
+    healthcheck:
+      test: ["CMD-SHELL", "MYSQL_PWD=$$MYSQL_PASSWORD mysql -h 127.0.0.1 -u$$MYSQL_USER -e 'SELECT 1' $$MYSQL_DATABASE"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 30s
+
+  app:
+    build:
+      context: .
+      dockerfile: Dockerfile.prod
+    restart: always
+    environment:
+      APP_ENV: prod
+      APP_DEBUG: 0
+      APP_SECRET: ${APP_SECRET:?}
+      DATABASE_URL: mysql://unifolio:${MYSQL_PASSWORD:?}@db:3306/unifolio?serverVersion=8.0&charset=utf8mb4
+      MAILER_DSN: ${MAILER_DSN:?}
+      API_KEY: ${API_KEY:-}
+      API_URL: ${API_URL:-}
+      BUGSNAG_API_KEY: ${BUGSNAG_API_KEY:-}
+      SITE: ${SITE:-etablissement}
+      PATH_FILES: /var/www/html/public/files_directory
+      SRC_FILES: /files_directory
+      SYMFONY_TRUSTED_PROXIES: ${SYMFONY_TRUSTED_PROXIES:-}
+    ports:
+      - "${APP_PORT:-80}:80"
+    volumes:
+      - uploads:/var/www/html/public/files_directory
+      - logs:/var/www/html/var/log
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  db_data:
+  uploads:
+  logs:

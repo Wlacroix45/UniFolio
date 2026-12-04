@@ -8,17 +8,22 @@ use EasyCorp\Bundle\EasyAdminBundle\Config\Actions;
 use EasyCorp\Bundle\EasyAdminBundle\Config\Crud;
 use EasyCorp\Bundle\EasyAdminBundle\Context\AdminContext;
 use Doctrine\ORM\EntityManagerInterface;
+use Symfony\Component\HttpKernel\Exception\AccessDeniedHttpException;
 
 trait DupliquerTrait
 {
     public function configureActions(Actions $actions): Actions
     {
+        $pasOrebut = static fn (?object $entity): bool => !VerrouOrebutTrait::estElementOrebut($entity);
         $duplicate = Action::new('duplicate', 'Dupliquer')
             ->linkToCrudAction('duplicateEntity')
             ->setIcon('fa-solid fa-copy')
-            ->displayIf(fn ($entity) => true);
+            ->displayIf($pasOrebut);
 
-        return $actions->add(Crud::PAGE_INDEX, $duplicate);
+        return $actions
+            ->add(Crud::PAGE_INDEX, $duplicate)
+            ->update(Crud::PAGE_INDEX, Action::DELETE, static fn (Action $a) => $a->displayIf($pasOrebut))
+            ->update(Crud::PAGE_DETAIL, Action::DELETE, static fn (Action $a) => $a->displayIf($pasOrebut));
     }
 
     /**
@@ -45,6 +50,9 @@ trait DupliquerTrait
     protected function duplicateEntityBase(AdminContext $context, EntityManagerInterface $entityManager)
     {
         $entity = $context->getEntity()->getInstance();
+        if (VerrouOrebutTrait::estElementOrebut($entity)) {
+            throw new AccessDeniedHttpException('Élément national OréBUT : duplication impossible.');
+        }
         $newEntity = clone $entity;
         // récupérer le repository de l'entité
         $repository = $entityManager->getRepository($entity::class);
