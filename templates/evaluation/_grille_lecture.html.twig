@@ -1,0 +1,72 @@
+{# Partial réutilisable : affiche une évaluation à partir de EvaluationSnapshotService::getDonneesAffichage() #}
+<div class="card mb-4">
+    <div class="card-header d-flex justify-content-between align-items-center">
+        <h5 class="mb-0">{{ donnees.grille.titre ?? 'Grille d\'évaluation' }}</h5>
+        {% if evaluation.validee %}
+            <span class="badge bg-success">Validée (figée)</span>
+        {% else %}
+            <span class="badge bg-warning text-dark">En cours (brouillon)</span>
+        {% endif %}
+    </div>
+
+    <div class="table-responsive">
+        <table class="table table-bordered align-middle mb-0">
+            <thead class="table-light">
+                <tr>
+                    <th style="width: 30%;">Critère</th>
+                    {% for niveau in donnees.niveaux %}
+                        <th class="text-center">
+                            {{ niveau.libelle }}
+                            {% if niveau.valeur is not null %}
+                                <div class="small text-muted fw-normal">({{ niveau.valeur }} pts)</div>
+                            {% endif %}
+                        </th>
+                    {% endfor %}
+                    <th style="width: 25%;">Remarque</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for critere in donnees.criteres %}
+                    <tr>
+                        <td>
+                            <strong>{{ critere.libelle }}</strong>
+                            {% if critere.description %}
+                                <div class="small text-muted">{{ critere.description }}</div>
+                            {% endif %}
+                        </td>
+                        {% for niveau in donnees.niveaux %}
+                            {% set estChoisi = critere.niveauChoisi is not null and critere.niveauChoisi.id == niveau.id %}
+                            <td class="text-center {{ estChoisi ? 'table-warning fw-bold' : 'text-muted' }}">
+                                {% if estChoisi %}
+                                    <i class="fa-solid fa-check text-success" aria-hidden="true"></i>
+                                {% else %}
+                                    —
+                                {% endif %}
+                            </td>
+                        {% endfor %}
+                        <td class="small">
+                            {{ critere.commentaire ? critere.commentaire|nl2br : '—' }}
+                        </td>
+                    </tr>
+                {% else %}
+                    <tr>
+                        <td colspan="{{ donnees.niveaux|length + 2 }}" class="text-center text-muted py-3">
+                            Aucun critère enregistré.
+                        </td>
+                    </tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</div>
+
+{% if donnees.commentaireGeneral %}
+    <div class="card mb-4">
+        <div class="card-header">
+            <h5 class="mb-0">Commentaire général</h5>
+        </div>
+        <div class="card-body">
+            <p class="mb-0">{{ donnees.commentaireGeneral|nl2br }}</p>
+        </div>
+    </div>
+{% endif %}

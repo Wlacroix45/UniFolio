@@ -8,6 +8,8 @@ use App\Entity\ApcReferentiel;
 use App\Entity\Departement;
 use App\Entity\Diplome;
 use App\Entity\Etudiant;
+use App\Entity\Evaluation;
+use App\Entity\GrilleEvaluation;
 use App\Entity\Portfolio;
 use App\Entity\Semestre;
 use App\Entity\Trace;
@@ -48,7 +50,9 @@ class DepartementVoter extends Voter
             || $subject instanceof Diplome
             || $subject instanceof Annee
             || $subject instanceof Semestre
-            || $subject instanceof ApcReferentiel;
+            || $subject instanceof ApcReferentiel
+            || $subject instanceof GrilleEvaluation
+            || $subject instanceof Evaluation;
     }
 
     protected function voteOnAttribute(string $attribute, mixed $subject, TokenInterface $token, ?Vote $vote = null): bool
@@ -63,13 +67,28 @@ class DepartementVoter extends Voter
             return true;
         }
 
-        // Un étudiant peut toujours consulter son propre portfolio / sa propre trace (même sans département)
+        // Un étudiant peut consulter son propre portfolio, sa propre trace,
+        // et uniquement ses propres évaluations déjà validées
         if ($attribute === self::VIEW && $user->getEtudiant() !== null) {
             if ($subject instanceof Portfolio) {
                 return $this->isSameEtudiant($subject->getEtudiant(), $user->getEtudiant());
             }
             if ($subject instanceof Trace) {
                 return $this->isSameEtudiant($subject->getBibliotheque()?->getEtudiant(), $user->getEtudiant());
+            }
+            if ($subject instanceof Evaluation) {
+                return $subject->isValidee()
+                    && $this->isSameEtudiant($subject->getEtudiant(), $user->getEtudiant());
+            }
+        }
+
+        // accès lecture réservé aux enseignants (toutes les grilles publiques + celles de leur département)
+        if ($subject instanceof GrilleEvaluation && $attribute === self::VIEW) {
+            if ($user->getEnseignant() === null) {
+                return false;
+            }
+            if ($subject->isPublique()) {
+                return true;
             }
         }
 
@@ -135,6 +154,14 @@ class DepartementVoter extends Voter
         }
 
         if ($subject instanceof ApcReferentiel) {
+            return $subject->getDepartement();
+        }
+
+        if ($subject instanceof GrilleEvaluation) {
+            return $subject->getDepartement();
+        }
+
+        if ($subject instanceof Evaluation) {
             return $subject->getDepartement();
         }
 

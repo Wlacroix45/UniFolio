@@ -1,0 +1,137 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}UniFolio - {{ isEdit ? 'Modifier la grille' : 'Nouvelle grille d\'évaluation' }}{% endblock %}
+
+{% block body %}
+    <div class="content-container">
+        <nav style="--bs-breadcrumb-divider: '>';" aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item"><a href="{{ path('app_grille_evaluation_index') }}">Grilles d'évaluation</a></li>
+                <li class="breadcrumb-item active" aria-current="page">{{ isEdit ? 'Modifier' : 'Nouvelle grille' }}</li>
+            </ol>
+        </nav>
+
+        <section class="trace_form">
+            <h1 class="mb-2">
+                {{ isEdit ? 'Modifier la grille : ' ~ grille.titre : 'Nouvelle grille d\'évaluation' }}
+            </h1>
+            <em class="text-muted">Définissez les informations générales, les niveaux (colonnes) et les critères (lignes) de votre grille.</em>
+
+            {{ form_start(form) }}
+
+            <div class="card">
+                <h4 class="mb-3">Informations générales</h4>
+                <hr class="mt-0 mb-4">
+                <div class="mb-3">{{ form_row(form.titre) }}</div>
+                <div class="mb-3">{{ form_row(form.description) }}</div>
+                <div class="mb-0">{{ form_row(form.visibilite) }}</div>
+            </div>
+
+            <div class="card">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="mb-0">Niveaux d'évaluation (colonnes)</h4>
+                    <button type="button" class="btn btn-sm btn-secondary" data-add-collection="niveaux-list">
+                        + Ajouter un niveau
+                    </button>
+                </div>
+                <hr class="mt-0 mb-4">
+
+                <div id="niveaux-list"
+                     data-index="{{ form.niveaux|length }}"
+                     data-prototype="{{ form_widget(form.niveaux.vars.prototype)|e('html_attr') }}">
+                    {% for niveauForm in form.niveaux %}
+                        <div class="collection-item border rounded p-3 mb-3 bg-light">
+                            <div class="row g-2 align-items-end">
+                                <div class="col-md-6">{{ form_row(niveauForm.libelle) }}</div>
+                                <div class="col-md-2">{{ form_row(niveauForm.valeur) }}</div>
+                                <div class="col-md-2">{{ form_row(niveauForm.ordre) }}</div>
+                                <div class="col-md-2 text-end">
+                                    <button type="button" class="btn btn-delete" data-remove-item>Retirer</button>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="card">
+                <div class="d-flex justify-content-between align-items-center mb-3">
+                    <h4 class="mb-0">Critères d'évaluation (lignes)</h4>
+                    <button type="button" class="btn btn-sm btn-secondary" data-add-collection="criteres-list">
+                        + Ajouter un critère
+                    </button>
+                </div>
+                <hr class="mt-0 mb-4">
+
+                <div id="criteres-list"
+                     data-index="{{ form.criteres|length }}"
+                     data-prototype="{{ form_widget(form.criteres.vars.prototype)|e('html_attr') }}">
+                    {% for critereForm in form.criteres %}
+                        <div class="collection-item border rounded p-3 mb-3 bg-light">
+                            <div class="row g-2 align-items-start">
+                                <div class="col-md-5">{{ form_row(critereForm.libelle) }}</div>
+                                <div class="col-md-4">{{ form_row(critereForm.description) }}</div>
+                                <div class="col-md-1">{{ form_row(critereForm.ordre) }}</div>
+                                <div class="col-md-2 text-end pt-4">
+                                    <button type="button" class="btn btn-delete" data-remove-item>Retirer</button>
+                                </div>
+                            </div>
+                        </div>
+                    {% endfor %}
+                </div>
+            </div>
+
+            <div class="d-flex justify-content-between align-items-center mt-4">
+                <div>
+                    {% if isEdit %}
+                        <button type="submit" form="delete-grille-form" class="btn btn-delete">
+                            Supprimer la grille
+                        </button>
+                    {% endif %}
+                </div>
+                <div class="d-flex gap-2">
+                    <a href="{{ path('app_grille_evaluation_index') }}" class="btn btn-secondary">Annuler</a>
+                    <button type="submit" class="btn btn-primary">
+                        {{ isEdit ? 'Enregistrer les modifications' : 'Créer la grille' }}
+                    </button>
+                </div>
+            </div>
+
+            {{ form_end(form) }}
+
+            {% if isEdit %}
+                <form id="delete-grille-form"
+                      method="post"
+                      action="{{ path('app_grille_evaluation_delete', {id: grille.id}) }}"
+                      onsubmit="return confirm('Supprimer cette grille ? Les évaluations déjà validées resteront conservées.');">
+                    <input type="hidden" name="_token" value="{{ csrf_token('delete_grille_' ~ grille.id) }}">
+                </form>
+            {% endif %}
+
+            {{ form_end(form) }}
+        </section>
+    </div>
+
+    <script>
+    document.addEventListener('click', (event) => {
+        const addBtn = event.target.closest('[data-add-collection]');
+        if (addBtn) {
+            const container = document.getElementById(addBtn.dataset.addCollection);
+            const index = parseInt(container.dataset.index, 10);
+            const html = container.dataset.prototype.replace(/__name__/g, index);
+
+            const wrapper = document.createElement('div');
+            wrapper.className = 'collection-item border rounded p-3 mb-3 bg-light';
+            wrapper.innerHTML = html + '<div class="text-end mt-2"><button type="button" class="btn btn-delete" data-remove-item>Retirer</button></div>';
+
+            container.appendChild(wrapper);
+            container.dataset.index = index + 1;
+        }
+
+        const removeBtn = event.target.closest('[data-remove-item]');
+        if (removeBtn) {
+            removeBtn.closest('.collection-item')?.remove();
+        }
+    });
+    </script>
+{% endblock %}

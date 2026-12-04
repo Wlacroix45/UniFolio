@@ -1,0 +1,61 @@
+{% extends 'base.html.twig' %}
+
+{% block title %}UniFolio - Mes évaluations{% endblock %}
+
+{% block body %}
+    <div class="content-container">
+        <nav style="--bs-breadcrumb-divider: '>';" aria-label="breadcrumb">
+            <ol class="breadcrumb">
+                <li class="breadcrumb-item active" aria-current="page">Mes évaluations</li>
+            </ol>
+        </nav>
+
+        <section>
+            <h1 class="mb-1">Mes évaluations</h1>
+            <em class="text-muted">Retrouvez ici toutes vos évaluations validées par vos enseignants.</em>
+
+            <div class="mt-4">
+                {% if evaluations is empty %}
+                    <div class="alert alert-info">
+                        Vous n'avez pas encore d'évaluation validée.
+                    </div>
+                {% else %}
+                    <div class="row g-4">
+                        {% for evaluation in evaluations %}
+                            {% set titreGrille = evaluation.snapshotGrille.grille.titre ?? evaluation.grilleEvaluation.titre ?? 'Évaluation' %}
+                            <div class="col-lg-6 col-12">
+                                <div class="card h-100">
+                                    <div class="card-header d-flex justify-content-between align-items-start gap-2">
+                                        <h5 class="mb-0">{{ titreGrille }}</h5>
+                                        <span class="badge bg-success">Validée</span>
+                                    </div>
+                                    <div class="card-body">
+                                        <ul class="card-infos-min">
+                                            {% if evaluation.portfolio %}
+                                                <li>
+                                                    <span>Portfolio :</span>
+                                                    {{ evaluation.portfolio.intitule is defined and evaluation.portfolio.intitule ? evaluation.portfolio.intitule : 'Portfolio #' ~ evaluation.portfolio.id }}
+                                                </li>
+                                            {% endif %}
+                                            {% if evaluation.enseignant %}
+                                                <li><span>Évaluateur :</span> {{ evaluation.enseignant.prenom }} {{ evaluation.enseignant.nom }}</li>
+                                            {% endif %}
+                                            {% if evaluation.dateValidation %}
+                                                <li><span>Validée le :</span> {{ evaluation.dateValidation|date('d/m/Y H:i') }}</li>
+                                            {% endif %}
+                                        </ul>
+                                    </div>
+                                    <div class="card-footer">
+                                        <a href="{{ path('app_evaluation_show', {id: evaluation.id}) }}" class="btn btn-sm btn-primary">
+                                            Consulter
+                                        </a>
+                                    </div>
+                                </div>
+                            </div>
+                        {% endfor %}
+                    </div>
+                {% endif %}
+            </div>
+        </section>
+    </div>
+{% endblock %}

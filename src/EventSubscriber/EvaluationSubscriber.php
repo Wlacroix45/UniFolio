@@ -14,6 +14,7 @@ use App\Repository\NotificationRepository;
 use Doctrine\ORM\EntityManagerInterface;
 use Symfony\Component\EventDispatcher\EventSubscriberInterface;
 use Symfony\Component\Routing\RouterInterface;
+use App\Entity\Validation;
 
 class EvaluationSubscriber implements EventSubscriberInterface
 {
@@ -35,6 +36,10 @@ class EvaluationSubscriber implements EventSubscriberInterface
     public function onEvaluationEvent($event): void
     {
         $eval = $event->getEvaluation();
+        // gère les notifications des Validation V1 (sur les traces)
+        if (!$eval instanceof Validation) {
+            return;
+        }
         $origine = $eval;
 
         $etudiantSearch = $eval->getTrace()->getBibliotheque()->getEtudiant();

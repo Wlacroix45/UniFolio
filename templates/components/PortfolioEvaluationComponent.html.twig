@@ -61,6 +61,14 @@
         </section>
 
         <section class="ev-bloc">
+            <h3 class="ev-sur">Grilles personnalisées</h3>
+            <p class="ev-note">Évaluer ce portfolio avec une grille du département ou consulter les évaluations historisées.</p>
+            <a href="{{ path('app_evaluation_portfolio_index', {id: portfolio.id}) }}" class="ev-btn">
+                Accéder aux évaluations par grille
+            </a>
+        </section>
+
+        <section class="ev-bloc">
             <h3 class="ev-sur">Appréciation</h3>
             {% for commentaire in portfolio.commentaires %}
                 <p class="ev-appreciation">
