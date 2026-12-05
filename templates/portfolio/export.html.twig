@@ -372,7 +372,7 @@
             <h2>Sommaire</h2>
             <ul>
                 {% for page in portfolio.pages %}
-                    <li>{{ page.intitule }} <span> - {{ page.description }}</span></li>
+                    <li>{{ page.intitule }}{% if page.description %} <span> - {{ page.description }}</span>{% endif %}</li>
                 {% endfor %}
                 {% if portfolio.cv is not null %}
                     <li>Curriculum Vitae</li>
@@ -385,7 +385,7 @@
     {% for page in portfolio.pages %}
         <section class="portfolio-page" style="{% if not loop.last %}page-break-after: always;{% endif %}">
             <h2>{{ page.intitule }}</h2>
-            <em>{{ page.description }}</em>
+            {% if page.description %}<em>{{ page.description }}</em>{% endif %}
             <hr>
 
             {% for trace in page.traces %}

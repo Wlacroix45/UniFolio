@@ -14,8 +14,8 @@ if [ -n "$DATABASE_URL" ]; then
         $params = parse_url($url);
         $host = $params["host"] ?? "localhost";
         $port = $params["port"] ?? 3306;
-        $user = $params["user"] ?? "root";
-        $pass = $params["pass"] ?? "";
+        $user = rawurldecode($params["user"] ?? "root");
+        $pass = rawurldecode($params["pass"] ?? "");
         while ($retries > 0) {
             try {
                 new PDO("mysql:host=$host;port=$port", $user, $pass);
@@ -38,7 +38,11 @@ php bin/console doctrine:migrations:sync-metadata-storage --no-interaction
 
 NB_TABLES=$(php -r '
     $p = parse_url(getenv("DATABASE_URL"));
-    $pdo = new PDO(sprintf("mysql:host=%s;port=%d;dbname=%s", $p["host"], $p["port"] ?? 3306, ltrim($p["path"], "/")), $p["user"] ?? "root", $p["pass"] ?? "");
+    $pdo = new PDO(
+        sprintf("mysql:host=%s;port=%d;dbname=%s", $p["host"], $p["port"] ?? 3306, ltrim($p["path"], "/")),
+        rawurldecode($p["user"] ?? "root"),
+        rawurldecode($p["pass"] ?? "")
+    );
     echo $pdo->query("SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = DATABASE() AND table_name <> \"doctrine_migration_versions\"")->fetchColumn();
 ')
 

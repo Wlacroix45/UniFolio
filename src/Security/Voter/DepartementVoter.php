@@ -9,6 +9,7 @@ use App\Entity\Departement;
 use App\Entity\Diplome;
 use App\Entity\Etudiant;
 use App\Entity\Portfolio;
+use App\Entity\PortfolioTemplate;
 use App\Entity\Semestre;
 use App\Entity\Trace;
 use App\Entity\Users;
@@ -43,6 +44,7 @@ class DepartementVoter extends Voter
         return $subject === null
             || $subject instanceof Departement
             || $subject instanceof Portfolio
+            || $subject instanceof PortfolioTemplate
             || $subject instanceof Trace
             || $subject instanceof Etudiant
             || $subject instanceof Diplome
@@ -64,13 +66,23 @@ class DepartementVoter extends Voter
         }
 
         // Un étudiant peut toujours consulter son propre portfolio / sa propre trace (même sans département)
-        if ($attribute === self::VIEW && $user->getEtudiant() !== null) {
+        if (self::VIEW === $attribute && null !== $user->getEtudiant()) {
             if ($subject instanceof Portfolio) {
                 return $this->isSameEtudiant($subject->getEtudiant(), $user->getEtudiant());
             }
             if ($subject instanceof Trace) {
                 return $this->isSameEtudiant($subject->getBibliotheque()?->getEtudiant(), $user->getEtudiant());
             }
+        }
+
+        if (
+            self::VIEW === $attribute
+            && $subject instanceof PortfolioTemplate
+            && null !== $user->getEtudiant()
+            && null === $user->getEnseignant()
+            && !$subject->isPublished()
+        ) {
+            return false;
         }
 
         $departement = $this->resolveDepartement($subject);
@@ -135,6 +147,10 @@ class DepartementVoter extends Voter
         }
 
         if ($subject instanceof ApcReferentiel) {
+            return $subject->getDepartement();
+        }
+
+        if ($subject instanceof PortfolioTemplate) {
             return $subject->getDepartement();
         }
 

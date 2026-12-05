@@ -48,6 +48,23 @@ class AnneeRepository extends ServiceEntityRepository
             ->getResult();
     }
 
+    /**
+     * @return Annee[]
+     */
+    public function findActivesByDepartement(Departement $departement): array
+    {
+        return $this->createQueryBuilder('a')
+            ->leftJoin('a.diplome', 'd')->addSelect('d')
+            ->andWhere('d.departement = :departement')
+            ->andWhere('a.actif = true')
+            ->setParameter('departement', $departement)
+            ->orderBy('d.libelle', 'ASC')
+            ->addOrderBy('a.ordre', 'ASC')
+            ->addOrderBy('a.libelle', 'ASC')
+            ->getQuery()
+            ->getResult();
+    }
+
     public function findBySemestre(Semestre $semestre): array
     {
         return $this->createQueryBuilder('a')

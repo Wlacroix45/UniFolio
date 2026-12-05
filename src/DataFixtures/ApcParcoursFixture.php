@@ -3,6 +3,7 @@
 namespace App\DataFixtures;
 
 use App\Entity\ApcParcours;
+use App\Repository\ApcNiveauRepository;
 use App\Repository\ApcReferentielRepository;
 use Doctrine\Bundle\FixturesBundle\Fixture;
 use Doctrine\Common\DataFixtures\OrderedFixtureInterface;
@@ -11,10 +12,14 @@ use Doctrine\Persistence\ObjectManager;
 class ApcParcoursFixture extends Fixture implements OrderedFixtureInterface
 {
     private $apcReferentielRepository;
+    private ApcNiveauRepository $apcNiveauRepository;
 
-    public function __construct(ApcReferentielRepository $apcReferentielRepository)
-    {
+    public function __construct(
+        ApcReferentielRepository $apcReferentielRepository,
+        ApcNiveauRepository $apcNiveauRepository,
+    ) {
         $this->apcReferentielRepository = $apcReferentielRepository;
+        $this->apcNiveauRepository = $apcNiveauRepository;
     }
 
     /**
@@ -96,6 +101,21 @@ class ApcParcoursFixture extends Fixture implements OrderedFixtureInterface
             ->setActif(true)
             ->setApcReferentiel($referentiel2);
         $manager->persist($parcours8);
+
+        $parcoursByReferentiel = [
+            $referentiel1?->getId() => [$parcours1, $parcours2, $parcours3, $parcours4, $parcours5],
+            $referentiel2?->getId() => [$parcours6, $parcours7, $parcours8],
+        ];
+
+        foreach ($this->apcNiveauRepository->findAll() as $niveau) {
+            $refId = $niveau->getCompetences()?->getReferentiel()?->getId();
+            if (null === $refId || !isset($parcoursByReferentiel[$refId])) {
+                continue;
+            }
+            foreach ($parcoursByReferentiel[$refId] as $parcours) {
+                $niveau->addApcParcour($parcours);
+            }
+        }
 
         $manager->flush();
     }

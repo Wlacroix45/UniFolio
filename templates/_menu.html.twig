@@ -88,6 +88,15 @@
                             Bilan pédagogique
                         </a>
                     </li>
+                    {% set isPortfolioTemplateRoute = (app.request.attributes.get('_route') ?? '') starts with 'app_portfolio_template_' %}
+                    <li class="nav-item {{ isPortfolioTemplateRoute ? 'active' : 'inactive' }}">
+                        <a class="nav-link"{% if isPortfolioTemplateRoute %} aria-current="page"{% endif %}
+                           href="{{ path('app_portfolio_template_index') }}">
+                            <i class="fa-solid fa-layer-group fa-2x" style="color: #965da2;" aria-hidden="true"></i>
+                            <br>
+                            Modèles de portfolio
+                        </a>
+                    </li>
                     <li class="nav-item inactive">
                         <a class="nav-link" href="https://portfolio-doc.iut-troyes.univ-reims.fr" target="_blank">
                             <i class="fa-duotone fa-seal-question fa-2x"

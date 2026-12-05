@@ -8,6 +8,7 @@
 namespace App\Repository;
 
 use App\Entity\ApcReferentiel;
+use App\Entity\Departement;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -24,6 +25,20 @@ class ApcReferentielRepository extends ServiceEntityRepository
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, ApcReferentiel::class);
+    }
+
+    /**
+     * @return ApcReferentiel[]
+     */
+    public function findByDepartement(Departement $departement): array
+    {
+        return $this->createQueryBuilder('r')
+            ->andWhere('r.departement = :departement')
+            ->setParameter('departement', $departement)
+            ->orderBy('r.annee_publication', 'DESC')
+            ->addOrderBy('r.libelle', 'ASC')
+            ->getQuery()
+            ->getResult();
     }
 
     public function findMaxId()

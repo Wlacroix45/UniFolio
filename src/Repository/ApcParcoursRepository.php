@@ -8,6 +8,7 @@
 namespace App\Repository;
 
 use App\Entity\ApcParcours;
+use App\Entity\Departement;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
 use Doctrine\Persistence\ManagerRegistry;
 
@@ -24,6 +25,21 @@ class ApcParcoursRepository extends ServiceEntityRepository
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, ApcParcours::class);
+    }
+
+    /**
+     * @return ApcParcours[]
+     */
+    public function findActifsByDepartement(Departement $departement): array
+    {
+        return $this->createQueryBuilder('p')
+            ->leftJoin('p.ApcReferentiel', 'r')
+            ->andWhere('r.departement = :departement')
+            ->andWhere('p.actif = true')
+            ->setParameter('departement', $departement)
+            ->orderBy('p.libelle', 'ASC')
+            ->getQuery()
+            ->getResult();
     }
 
     public function findMaxId()

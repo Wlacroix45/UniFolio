@@ -10,6 +10,7 @@ namespace App\Components\Trace\TypeTrace;
 use App\Components\Trace\Form\TraceTypePdfType;
 use App\Repository\TraceRepository;
 use Symfony\Component\DependencyInjection\ParameterBag\ParameterBagInterface;
+use Symfony\Component\HttpFoundation\File\Exception\FileException;
 
 class TraceTypePdf extends AbstractTrace implements TraceInterface
 {
@@ -57,17 +58,21 @@ class TraceTypePdf extends AbstractTrace implements TraceInterface
         }
 
         if ($pdfFiles) {
+            $filesDirectory = (string) $this->params->get('files_directory');
             foreach ($pdfFiles as $pdfFile) {
-                $pdfFileName = uniqid() . '.' . $pdfFile->guessExtension();
-                //Vérifier si le fichier est au bon format
+                // Vérifier si la taille du PDF est inférieure ou égale à 8 Mo
                 if ($pdfFile->getSize() > $max_size) {
                     $error = 'Le fichier doit faire 8mo maximum';
                     return array('success' => false, 'error' => $error);
                 }
-                if ($pdfFile->guessExtension() === 'pdf') {
-                    //Déplacer le fichier dans le dossier déclaré sous le nom ../www-datas dans services.yaml
-                    $pdfFile->move($_ENV['PATH_FILES'], $pdfFileName);
-                    $contenu[] = $_ENV['SRC_FILES'] . '/' . $pdfFileName;
+                if ('pdf' === $pdfFile->guessExtension()) {
+                    $pdfFileName = bin2hex(random_bytes(16)) . '.pdf';
+                    try {
+                        $pdfFile->move($filesDirectory, $pdfFileName);
+                    } catch (FileException) {
+                        return array('success' => false, 'error' => 'Impossible d\'enregistrer le fichier PDF');
+                    }
+                    $contenu[] = '/upload/files/' . $pdfFileName;
                 } else {
                     $error = 'Le fichier n\'est pas au bon format';
                     return array('success' => false, 'error' => $error);

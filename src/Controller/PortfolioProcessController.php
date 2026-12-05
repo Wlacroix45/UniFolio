@@ -8,6 +8,8 @@ use App\Components\Trace\TypeTrace\TraceTypeLien;
 use App\Components\Trace\TypeTrace\TraceTypePdf;
 use App\Components\Trace\TypeTrace\TraceTypeVideo;
 use App\Entity\Cv;
+use App\Entity\Departement;
+use App\Entity\Etudiant;
 use App\Entity\OrdrePage;
 use App\Entity\OrdreTrace;
 use App\Entity\Page;
@@ -29,7 +31,10 @@ use App\Repository\PortfolioRepository;
 use App\Repository\TraceRepository;
 use App\Repository\ValidationRepository;
 use Symfony\Bundle\SecurityBundle\Security;
+use Symfony\Component\DependencyInjection\Attribute\Autowire;
 use Symfony\Component\Form\FormError;
+use Symfony\Component\HttpFoundation\File\Exception\FileException;
+use Symfony\Component\HttpFoundation\File\UploadedFile;
 use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Attribute\Route;
@@ -37,6 +42,14 @@ use Symfony\Component\Routing\Attribute\Route;
 #[Route('etudiant/portfolio/process', name: 'app_portfolio_process_')]
 class PortfolioProcessController extends BaseController
 {
+    private const ALLOWED_BANNIERE_EXTENSIONS = ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp'];
+    private const DEFAULT_BANNIERE = '/files_directory/banniere.jpg';
+
+    public function __construct(
+        #[Autowire('%files_directory%')] private readonly string $filesDirectory,
+    ) {
+    }
+
     #[Route('/', name: 'index')]
     public function index(
         Request $request,
@@ -103,11 +116,19 @@ class PortfolioProcessController extends BaseController
 
                 case 'deleteBanniere':
                     $banniere = $portfolio->getBanniere();
-                    if ($banniere != $_ENV['SRC_FILES'] . '/banniere.jpg') {
-                        unlink($banniere);
+                    if (
+                        null !== $banniere
+                        && '' !== $banniere
+                        && self::DEFAULT_BANNIERE !== $banniere
+                        && 'banniere.jpg' !== basename($banniere)
+                    ) {
+                        $filePath = $this->filesDirectory . '/' . basename($banniere);
+                        if (is_file($filePath)) {
+                            unlink($filePath);
+                        }
                     }
                     // bannière par défaut
-                    $portfolio->setBanniere($_ENV['SRC_FILES'] . '/banniere.jpg');
+                    $portfolio->setBanniere(self::DEFAULT_BANNIERE);
                     $portfolioRepository->save($portfolio, true);
                     return $this->redirectToRoute('app_portfolio_process_step', [
                         'id' => $portfolio->getId(),
@@ -119,22 +140,35 @@ class PortfolioProcessController extends BaseController
                     $form = $this->createForm(PortfolioType::class, $portfolio);
                     $form->handleRequest($request);
                     if ($form->isSubmitted() && $form->isValid()) {
-                        $imageFile = $form['banniere']->getData();
-                        if ($imageFile) {
-                            $imageFileName = uniqid() . '.' . $imageFile->guessExtension();
-                            //Vérifier si le fichier est au bon format
-                            if (in_array($imageFile->guessExtension(), ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp'])) {
-                                //Déplacer le fichier dans le dossier déclaré sous le nom files_directory dans services.yaml
-                                $imageFile->move($_ENV['PATH_FILES'], $imageFileName);
-                                //Sauvegarder le contenu dans la base de données
-                                $portfolio->setBanniere($_ENV['SRC_FILES'] . '/' . $imageFileName);
-                            } elseif (!in_array($imageFile->guessExtension(), ['jpg', 'jpeg', 'png', 'gif', 'svg', 'webp'])) {
-                                $this->addFlash('danger', 'L\'image doit être au format jpg, jpeg, png, gif, svg ou webp');
+                        /** @var ?UploadedFile $imageFile */
+                        $imageFile = $form->get('banniere')->getData();
+                        if (null !== $imageFile) {
+                            $extension = $imageFile->guessExtension();
+                            if (null === $extension || !in_array($extension, self::ALLOWED_BANNIERE_EXTENSIONS, true)) {
+                                return $this->json([
+                                    'success' => false,
+                                    'errors' => [[
+                                        'field' => 'banniere',
+                                        'message' => 'L\'image doit être au format jpg, jpeg, png, gif, svg ou webp',
+                                    ]],
+                                ], 500);
                             }
-                        } elseif ($portfolio->getBanniere() != $_ENV['SRC_FILES'] . '/banniere.jpg') {
-                            $portfolio->setBanniere($portfolio->getBanniere());
-                        } else {
-                            $portfolio->setBanniere($_ENV['SRC_FILES'] . '/banniere.jpg');
+
+                            $imageFileName = bin2hex(random_bytes(16)) . '.' . $extension;
+                            try {
+                                $imageFile->move($this->filesDirectory, $imageFileName);
+                                $portfolio->setBanniere('/upload/files/' . $imageFileName);
+                            } catch (FileException) {
+                                return $this->json([
+                                    'success' => false,
+                                    'errors' => [[
+                                        'field' => 'banniere',
+                                        'message' => 'Impossible d\'enregistrer la bannière.',
+                                    ]],
+                                ], 500);
+                            }
+                        } elseif (null === $portfolio->getBanniere() || '' === $portfolio->getBanniere()) {
+                            $portfolio->setBanniere(self::DEFAULT_BANNIERE);
                         }
 
                         if ($form->get('optSearch')->getData() === true) {
@@ -482,40 +516,14 @@ class PortfolioProcessController extends BaseController
 
                     $user = $security->getUser()->getEtudiant();
                     $dept = $this->dataUserSession->getDepartement();
-                    $semestre = $user->getSemestre();
-                    $annee = $semestre->getAnnee();
-                    $parcours = null;
+                    $competencesNiveau = $this->resolveCompetencesNiveau(
+                        $user,
+                        $dept,
+                        $competenceRepository,
+                        $apcNiveauRepository,
+                    );
 
-                    $groupe = $user->getGroupe();
-                    foreach ($groupe as $g) {
-                        if ($g->getTypeGroupe()->getType() === 'TD') {
-                            $parcours = $g->getApcParcours();
-                        }
-                    }
-
-                    $competencesNiveau = [];
-
-                    if ($parcours === null) {
-                        $referentiel = $dept->getApcReferentiels();
-
-                        $competences = $competenceRepository->findBy(['referentiel' => $referentiel->first(), 'orebutSupprimeLe' => null]);
-
-                        foreach ($competences as $competence) {
-                            $niveaux[] = $apcNiveauRepository->findByAnnee($competence, $annee->getOrdre());
-                            foreach ($niveaux as $niveau) {
-                                foreach ($niveau as $niv) {
-                                    $competencesNiveau[] = $niv->getLibelle();
-                                }
-                            }
-                        }
-                    } else {
-                        $niveaux = $apcNiveauRepository->findByAnneeParcours($annee, $parcours);
-                        foreach ($niveaux as $niveau) {
-                            $competencesNiveau[] = $niveau->getLibelle();
-                        }
-                    }
-
-                    $form = $this->createForm($traceType::FORM, $trace, ['user' => $user, 'competences' => $competencesNiveau ?? []]);
+                    $form = $this->createForm($traceType::FORM, $trace, ['user' => $user, 'competences' => $competencesNiveau]);
 
                     $existingCompetences = [];
                     foreach ($trace->getValidations() as $validation) {
@@ -570,41 +578,14 @@ class PortfolioProcessController extends BaseController
 
                     $user = $security->getUser()->getEtudiant();
                     $dept = $this->dataUserSession->getDepartement();
-                    $semestre = $user->getSemestre();
-                    $annee = $semestre->getAnnee();
-                    $parcours = null;
+                    $competencesNiveau = $this->resolveCompetencesNiveau(
+                        $user,
+                        $dept,
+                        $competenceRepository,
+                        $apcNiveauRepository,
+                    );
 
-                    $groupe = $user->getGroupe();
-                    foreach ($groupe as $g) {
-                        if ($g->getTypeGroupe()->getType() === 'TD') {
-                            $parcours = $g->getApcParcours();
-                        }
-                    }
-
-                    $competencesNiveau = [];
-
-                    if ($parcours === null) {
-                        $referentiel = $dept->getApcReferentiels();
-
-                        $competences = $competenceRepository->findBy(['referentiel' => $referentiel->first(), 'orebutSupprimeLe' => null]);
-
-                        foreach ($competences as $competence) {
-                            $niveaux[] = $apcNiveauRepository->findByAnnee($competence, $annee->getOrdre());
-                            foreach ($niveaux as $niveau) {
-                                foreach ($niveau as $niv) {
-                                    $competencesNiveau[] = $niv->getLibelle();
-                                }
-                            }
-                        }
-                    } else {
-                        $niveaux = $apcNiveauRepository->findByAnneeParcours($annee, $parcours);
-                        foreach ($niveaux as $niveau) {
-                            $competencesNiveau[] = $niveau->getLibelle();
-                        }
-                    }
-
-
-                    $form = $this->createForm($traceType::FORM, $trace, ['user' => $user, 'competences' => $competencesNiveau ?? []]);
+                    $form = $this->createForm($traceType::FORM, $trace, ['user' => $user, 'competences' => $competencesNiveau]);
                     $form->handleRequest($request);
                     if (
                         $form->isSubmitted() && $form->isValid()
@@ -893,5 +874,58 @@ class PortfolioProcessController extends BaseController
         } else {
             return $this->render('security/accessDenied.html.twig');
         }
+    }
+
+    /**
+     * @return string[]
+     */
+    private function resolveCompetencesNiveau(
+        ?Etudiant $user,
+        ?Departement $dept,
+        CompetenceRepository $competenceRepository,
+        ApcNiveauRepository $apcNiveauRepository,
+    ): array {
+        $annee = $user?->getSemestre()?->getAnnee();
+        if (null === $user || null === $annee) {
+            return [];
+        }
+
+        $parcours = null;
+        foreach ($user->getGroupe() as $groupe) {
+            if ('TD' === $groupe->getTypeGroupe()?->getType()) {
+                $parcours = $groupe->getApcParcours();
+            }
+        }
+
+        $competencesNiveau = [];
+
+        if (null !== $parcours) {
+            foreach ($apcNiveauRepository->findByAnneeParcours($annee, $parcours) as $niveau) {
+                $libelle = $niveau->getLibelle();
+                if (null !== $libelle && '' !== $libelle) {
+                    $competencesNiveau[] = $libelle;
+                }
+            }
+        }
+
+        if ([] === $competencesNiveau && null !== $dept) {
+            $referentiel = $dept->getApcReferentiels()->first();
+            if (false !== $referentiel) {
+                $competences = $competenceRepository->findBy([
+                    'referentiel' => $referentiel,
+                    'orebutSupprimeLe' => null,
+                ]);
+                foreach ($competences as $competence) {
+                    foreach ($apcNiveauRepository->findByAnnee($competence, $annee->getOrdre()) as $niveau) {
+                        $libelle = $niveau->getLibelle();
+                        if (null !== $libelle && '' !== $libelle) {
+                            $competencesNiveau[] = $libelle;
+                        }
+                    }
+                }
+            }
+        }
+
+        return array_values(array_unique($competencesNiveau));
     }
 }

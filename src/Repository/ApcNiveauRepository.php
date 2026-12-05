@@ -3,7 +3,9 @@
 namespace App\Repository;
 
 use App\Entity\ApcNiveau;
+use App\Entity\Departement;
 use Doctrine\Bundle\DoctrineBundle\Repository\ServiceEntityRepository;
+use Doctrine\ORM\QueryBuilder;
 use Doctrine\Persistence\ManagerRegistry;
 
 /**
@@ -19,6 +21,28 @@ class ApcNiveauRepository extends ServiceEntityRepository
     public function __construct(ManagerRegistry $registry)
     {
         parent::__construct($registry, ApcNiveau::class);
+    }
+
+    public function createDepartementQueryBuilder(Departement $departement): QueryBuilder
+    {
+        return $this->createQueryBuilder('n')
+            ->leftJoin('n.competences', 'c')->addSelect('c')
+            ->leftJoin('c.referentiel', 'r')->addSelect('r')
+            ->andWhere('r.departement = :departement')
+            ->setParameter('departement', $departement)
+            ->orderBy('r.annee_publication', 'DESC')
+            ->addOrderBy('c.libelle', 'ASC')
+            ->addOrderBy('n.ordre', 'ASC');
+    }
+
+    /**
+     * @return ApcNiveau[]
+     */
+    public function findByDepartement(Departement $departement): array
+    {
+        return $this->createDepartementQueryBuilder($departement)
+            ->getQuery()
+            ->getResult();
     }
 
     public function findMaxId()
@@ -63,7 +87,7 @@ class ApcNiveauRepository extends ServiceEntityRepository
 
     public function findByAnneeParcours($annee, $parcours)
     {
-        return $this->createQueryBuilder('n')
+        $niveaux = $this->createQueryBuilder('n')
             ->innerJoin('n.apcParcours', 'p')
             ->where('n.ordre = :ordre')
             ->andWhere('p.id = :parcours')
@@ -72,6 +96,20 @@ class ApcNiveauRepository extends ServiceEntityRepository
             ->setParameter('parcours', $parcours->getId())
             ->getQuery()
             ->getResult();
+
+        if ([] === $niveaux && null !== $parcours->getApcReferentiel()) {
+            return $this->createQueryBuilder('n')
+                ->innerJoin('n.competences', 'c')
+                ->where('n.ordre = :ordre')
+                ->andWhere('c.referentiel = :referentiel')
+                ->setParameter('ordre', $annee->getOrdre())
+                ->setParameter('referentiel', $parcours->getApcReferentiel())
+                ->orderBy('n.id', 'ASC')
+                ->getQuery()
+                ->getResult();
+        }
+
+        return $niveaux;
     }
 
     public function findByGroupe($competence, $groupe)
